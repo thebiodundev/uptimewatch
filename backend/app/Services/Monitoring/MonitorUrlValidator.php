@@ -52,95 +52,146 @@ class MonitorUrlValidator
      */
     public function validate(string $rawUrl): ?string
     {
+        try {
+            $this->validateAndResolveInternal($rawUrl, (bool) config('monitoring.resolve_dns', true));
+
+            return null;
+        } catch (UnsafeMonitorTargetException $exception) {
+            return $exception->getMessage();
+        }
+    }
+
+    /**
+     * Strictly validate a monitor URL and immediately resolve + verify DNS A/AAAA records
+     * before an outbound HTTP connection is initiated (defends against SSRF & DNS rebinding).
+     *
+     * @throws UnsafeMonitorTargetException
+     */
+    public function resolveAndValidate(string $rawUrl): ValidatedEndpoint
+    {
+        return $this->validateAndResolveInternal($rawUrl, true);
+    }
+
+    /**
+     * @throws UnsafeMonitorTargetException
+     */
+    private function validateAndResolveInternal(string $rawUrl, bool $resolveDns): ValidatedEndpoint
+    {
         $url = trim($rawUrl);
 
         if ($url === '' || strlen($url) > 2048) {
-            return 'The website URL must be between 1 and 2048 characters.';
+            throw new UnsafeMonitorTargetException('The website URL must be between 1 and 2048 characters.');
         }
 
         if (preg_match('/[\x00-\x20\x7F\\\\]/', $url) === 1) {
-            return 'The website URL contains invalid characters or whitespace.';
+            throw new UnsafeMonitorTargetException('The website URL contains invalid characters or whitespace.');
         }
 
         if (filter_var($url, FILTER_VALIDATE_URL) === false) {
-            return 'Enter a valid HTTP or HTTPS URL.';
+            throw new UnsafeMonitorTargetException('Enter a valid HTTP or HTTPS URL.');
         }
 
         $parts = parse_url($url);
         if (! is_array($parts)) {
-            return 'The website URL is malformed.';
+            throw new UnsafeMonitorTargetException('The website URL is malformed.');
         }
 
         $scheme = Str::lower((string) ($parts['scheme'] ?? ''));
         if (! in_array($scheme, ['http', 'https'], true)) {
-            return 'Only HTTP and HTTPS URLs are allowed.';
+            throw new UnsafeMonitorTargetException('Only HTTP and HTTPS URLs are allowed.');
         }
 
         if (isset($parts['user']) || isset($parts['pass'])) {
-            return 'URLs with embedded credentials are not allowed.';
+            throw new UnsafeMonitorTargetException('URLs with embedded credentials are not allowed.');
         }
+
+        $defaultPort = $scheme === 'https' ? 443 : 80;
+        $port = isset($parts['port']) ? (int) $parts['port'] : $defaultPort;
 
         if (isset($parts['port'])) {
             $allowedPorts = config('monitoring.allowed_ports', [80, 443]);
-            if (! in_array((int) $parts['port'], $allowedPorts, true)) {
-                return 'Only standard HTTP (80) and HTTPS (443) ports are allowed.';
+            if (! in_array($port, $allowedPorts, true)) {
+                throw new UnsafeMonitorTargetException('Only standard HTTP (80) and HTTPS (443) ports are allowed.');
             }
         }
 
         $rawHost = (string) ($parts['host'] ?? '');
         if ($rawHost === '') {
-            return 'The website URL must include a valid hostname.';
+            throw new UnsafeMonitorTargetException('The website URL must include a valid hostname.');
         }
 
         $host = Str::lower(trim($rawHost, '[]'));
         $hostWithoutTrailingDot = rtrim($host, '.');
 
         if ($hostWithoutTrailingDot === '') {
-            return 'The website URL must include a valid hostname.';
+            throw new UnsafeMonitorTargetException('The website URL must include a valid hostname.');
         }
 
         if (in_array($hostWithoutTrailingDot, self::BLOCKED_HOSTNAMES, true)) {
-            return 'Localhost and internal hostnames are not allowed.';
+            throw new UnsafeMonitorTargetException('Localhost and internal hostnames are not allowed.');
         }
 
         foreach (self::BLOCKED_SUFFIXES as $suffix) {
             if (Str::endsWith($hostWithoutTrailingDot, $suffix)) {
-                return 'Internal and local network hostnames are not allowed.';
+                throw new UnsafeMonitorTargetException('Internal and local network hostnames are not allowed.');
             }
         }
 
         // Reject IP literals in decimal/octal/hex/shortened forms (e.g. 2130706433, 0x7f000001, 127.1)
         if ($this->looksLikeObfuscatedIp($hostWithoutTrailingDot)) {
-            return 'Numeric or obfuscated IP hostnames are not allowed.';
+            throw new UnsafeMonitorTargetException('Numeric or obfuscated IP hostnames are not allowed.');
         }
 
         if (filter_var($hostWithoutTrailingDot, FILTER_VALIDATE_IP) !== false) {
             if (! $this->isPublicIp($hostWithoutTrailingDot)) {
-                return 'Private, loopback, link-local, or reserved IP addresses are not allowed.';
+                throw new UnsafeMonitorTargetException('Private, loopback, link-local, or reserved IP addresses are not allowed.');
             }
 
-            return null;
+            return new ValidatedEndpoint(
+                url: $url,
+                scheme: $scheme,
+                host: $hostWithoutTrailingDot,
+                port: $port,
+                pinnedIp: $hostWithoutTrailingDot,
+                resolvedIps: [$hostWithoutTrailingDot],
+            );
         }
 
         if (! $this->isValidPublicHostname($hostWithoutTrailingDot)) {
-            return 'Enter a valid public domain hostname.';
+            throw new UnsafeMonitorTargetException('Enter a valid public domain hostname.');
         }
 
-        if ((bool) config('monitoring.resolve_dns', true)) {
-            $resolvedIps = $this->dnsResolver->resolveIps($hostWithoutTrailingDot);
+        if (! $resolveDns) {
+            return new ValidatedEndpoint(
+                url: $url,
+                scheme: $scheme,
+                host: $hostWithoutTrailingDot,
+                port: $port,
+                pinnedIp: '',
+                resolvedIps: [],
+            );
+        }
 
-            if ($resolvedIps === []) {
-                return 'The hostname could not be resolved via DNS.';
-            }
+        $resolvedIps = $this->dnsResolver->resolveIps($hostWithoutTrailingDot);
 
-            foreach ($resolvedIps as $ip) {
-                if (! $this->isPublicIp($ip)) {
-                    return 'The hostname resolves to a private, loopback, or reserved IP address.';
-                }
+        if ($resolvedIps === []) {
+            throw new UnsafeMonitorTargetException('The hostname could not be resolved via DNS.');
+        }
+
+        foreach ($resolvedIps as $ip) {
+            if (! $this->isPublicIp($ip)) {
+                throw new UnsafeMonitorTargetException('The hostname resolves to a private, loopback, or reserved IP address.');
             }
         }
 
-        return null;
+        return new ValidatedEndpoint(
+            url: $url,
+            scheme: $scheme,
+            host: $hostWithoutTrailingDot,
+            port: $port,
+            pinnedIp: $resolvedIps[0],
+            resolvedIps: $resolvedIps,
+        );
     }
 
     public function isPublicIp(string $ip): bool

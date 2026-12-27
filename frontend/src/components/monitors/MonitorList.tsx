@@ -1,28 +1,90 @@
-import { Clock, ExternalLink, Pause, Pencil, Play, RefreshCw, Trash2 } from 'lucide-react'
+import {
+  Clock,
+  ExternalLink,
+  History,
+  Pause,
+  Pencil,
+  Play,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react'
+import { Link } from 'react-router'
 import type { Monitor } from '../../types'
-import { formatExpectedStatusCodes, formatMonitorDate } from '../../utils'
+import {
+  formatExpectedStatusCodes,
+  formatMonitorDate,
+  formatRelativeTimestamp,
+} from '../../utils'
 import { Badge, Button, Skeleton, Spinner } from '../ui'
 
 interface MonitorListProps {
   monitors: Monitor[]
   isLoading: boolean
   togglingMonitorId: number | null
+  checkingMonitorIds: ReadonlySet<number>
   onEdit: (monitor: Monitor) => void
   onPause: (monitor: Monitor) => void
   onResume: (monitor: Monitor) => void
   onDelete: (monitor: Monitor) => void
-  onManualCheckNotice: (monitor: Monitor) => void
+  onCheckNow: (monitor: Monitor) => void
+}
+
+function getMonitorStatusDisplay(monitor: Monitor): {
+  label: string
+  tone: 'ok' | 'error' | 'pending' | 'neutral'
+  sublabel: string
+} {
+  if (!monitor.is_active) {
+    return {
+      label: 'Paused',
+      tone: 'neutral',
+      sublabel: 'Checks paused',
+    }
+  }
+
+  if (monitor.current_status === 'up') {
+    const latency =
+      monitor.last_response_time_ms !== null &&
+      monitor.last_response_time_ms !== undefined
+        ? `${monitor.last_response_time_ms} ms`
+        : null
+    const http = monitor.last_http_status ? `HTTP ${monitor.last_http_status}` : null
+    const detail = [http, latency].filter(Boolean).join(' · ')
+
+    return {
+      label: 'Operational',
+      tone: 'ok',
+      sublabel: detail || formatRelativeTimestamp(monitor.last_checked_at),
+    }
+  }
+
+  if (monitor.current_status === 'down') {
+    return {
+      label: 'Down',
+      tone: 'error',
+      sublabel: monitor.last_error ?? 'Check failed',
+    }
+  }
+
+  return {
+    label: 'Unknown',
+    tone: 'pending',
+    sublabel: monitor.last_checked_at
+      ? formatRelativeTimestamp(monitor.last_checked_at)
+      : 'Not checked yet',
+  }
 }
 
 export function MonitorList({
   monitors,
   isLoading,
   togglingMonitorId,
+  checkingMonitorIds,
   onEdit,
   onPause,
   onResume,
   onDelete,
-  onManualCheckNotice,
+  onCheckNow,
 }: MonitorListProps) {
   if (isLoading) {
     return (
@@ -66,7 +128,7 @@ export function MonitorList({
                 Expected Codes
               </th>
               <th scope="col" className="px-3 py-3 whitespace-nowrap">
-                Date Added
+                Last Checked
               </th>
               <th scope="col" className="py-3 pr-5 pl-3 text-right whitespace-nowrap">
                 Actions
@@ -77,6 +139,10 @@ export function MonitorList({
           <tbody className="divide-y divide-border">
             {monitors.map((monitor) => {
               const isToggling = togglingMonitorId === monitor.id
+              const isChecking =
+                checkingMonitorIds.has(monitor.id) || Boolean(monitor.check_in_progress)
+              const status = getMonitorStatusDisplay(monitor)
+
               return (
                 <tr key={monitor.id} className="transition-colors hover:bg-surface-hover">
                   <td className="py-4 pr-3 pl-5 align-top">
@@ -101,13 +167,19 @@ export function MonitorList({
                     </div>
                   </td>
 
-                  <td className="px-3 py-4 align-top whitespace-nowrap">
-                    <div className="space-y-1">
-                      <Badge tone={monitor.is_active ? 'ok' : 'neutral'} showDot>
-                        {monitor.is_active ? 'Active' : 'Paused'}
-                      </Badge>
-                      <p className="text-[11px] text-text-muted">
-                        {monitor.is_active ? 'Not checked yet' : 'Checks paused'}
+                  <td className="px-3 py-4 align-top">
+                    <div className="max-w-[180px] space-y-1">
+                      <div className="flex items-center gap-1.5">
+                        <Badge tone={status.tone} showDot>
+                          {status.label}
+                        </Badge>
+                        {isChecking && <Badge tone="pending">Checking…</Badge>}
+                      </div>
+                      <p
+                        title={status.sublabel}
+                        className="truncate text-[11px] text-text-muted"
+                      >
+                        {status.sublabel}
                       </p>
                     </div>
                   </td>
@@ -130,23 +202,55 @@ export function MonitorList({
                     </span>
                   </td>
 
-                  <td className="px-3 py-4 align-top text-xs whitespace-nowrap text-text-secondary">
-                    {formatMonitorDate(monitor.created_at)}
+                  <td className="px-3 py-4 align-top whitespace-nowrap">
+                    <div className="space-y-0.5 text-xs">
+                      <p className="text-text-primary">
+                        {formatRelativeTimestamp(monitor.last_checked_at)}
+                      </p>
+                      <p className="text-[11px] text-text-muted">
+                        Added {formatMonitorDate(monitor.created_at)}
+                      </p>
+                    </div>
                   </td>
 
                   <td className="py-4 pr-5 pl-3 align-top whitespace-nowrap">
                     <div className="flex items-center justify-end gap-1.5">
                       <Button
-                        variant="ghost"
+                        variant="secondary"
                         size="sm"
-                        onClick={() => onManualCheckNotice(monitor)}
-                        title="Manual checks will be available in Stage 5"
-                        aria-label={`Check ${monitor.name} now (Stage 5)`}
+                        onClick={() => onCheckNow(monitor)}
+                        disabled={!monitor.is_active || isChecking}
+                        title={
+                          !monitor.is_active
+                            ? 'Resume monitor to run checks'
+                            : isChecking
+                              ? 'Check queued or in progress'
+                              : 'Queue an immediate check'
+                        }
+                        aria-label={`Check ${monitor.name} now`}
                         className="h-8 w-8 shrink-0 px-0 text-xs xl:w-auto xl:px-2.5"
                       >
-                        <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span className="hidden xl:inline">Check</span>
+                        <RefreshCw
+                          className={
+                            isChecking
+                              ? 'h-3.5 w-3.5 shrink-0 animate-spin'
+                              : 'h-3.5 w-3.5 shrink-0'
+                          }
+                          aria-hidden="true"
+                        />
+                        <span className="hidden xl:inline">
+                          {isChecking ? 'Checking…' : 'Check Now'}
+                        </span>
                       </Button>
+
+                      <Link
+                        to={`/history?monitor_id=${monitor.id}`}
+                        title="View check history"
+                        aria-label={`View history for ${monitor.name}`}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-text-secondary shadow-surface-sm transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-text-primary"
+                      >
+                        <History className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
 
                       {monitor.is_active ? (
                         <Button
@@ -216,6 +320,10 @@ export function MonitorList({
       <div className="divide-y divide-border lg:hidden">
         {monitors.map((monitor) => {
           const isToggling = togglingMonitorId === monitor.id
+          const isChecking =
+            checkingMonitorIds.has(monitor.id) || Boolean(monitor.check_in_progress)
+          const status = getMonitorStatusDisplay(monitor)
+
           return (
             <article key={monitor.id} className="space-y-3.5 p-4">
               <div className="flex items-start justify-between gap-3">
@@ -233,14 +341,16 @@ export function MonitorList({
                     <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                   </a>
                 </div>
-                <Badge
-                  tone={monitor.is_active ? 'ok' : 'neutral'}
-                  showDot
-                  className="shrink-0"
-                >
-                  {monitor.is_active ? 'Active' : 'Paused'}
+                <Badge tone={status.tone} showDot className="shrink-0">
+                  {status.label}
                 </Badge>
               </div>
+
+              {monitor.last_error && monitor.current_status === 'down' && (
+                <p className="rounded-lg border border-status-error-border bg-status-error-bg px-3 py-2 text-xs text-status-error">
+                  {monitor.last_error}
+                </p>
+              )}
 
               {monitor.description && (
                 <p className="text-xs leading-relaxed text-text-secondary">
@@ -250,16 +360,18 @@ export function MonitorList({
 
               <dl className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-bg-subtle p-3 text-xs">
                 <div>
-                  <dt className="text-text-muted">Interval</dt>
+                  <dt className="text-text-muted">Interval &amp; Timeout</dt>
                   <dd className="mt-0.5 font-medium tabular-nums text-text-primary">
-                    Every {monitor.check_interval}{' '}
-                    {monitor.check_interval === 1 ? 'min' : 'mins'}
+                    {monitor.check_interval}m / {monitor.timeout}s
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-text-muted">Timeout</dt>
-                  <dd className="mt-0.5 font-medium tabular-nums text-text-primary">
-                    {monitor.timeout}s
+                  <dt className="text-text-muted">Last Latency</dt>
+                  <dd className="mt-0.5 font-mono tabular-nums text-text-primary">
+                    {monitor.last_response_time_ms !== null &&
+                    monitor.last_response_time_ms !== undefined
+                      ? `${monitor.last_response_time_ms} ms`
+                      : '—'}
                   </dd>
                 </div>
                 <div>
@@ -269,24 +381,36 @@ export function MonitorList({
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-text-muted">Added</dt>
+                  <dt className="text-text-muted">Last checked</dt>
                   <dd className="mt-0.5 inline-flex items-center gap-1 text-text-primary">
                     <Clock className="h-3 w-3 text-text-muted" aria-hidden="true" />
-                    {formatMonitorDate(monitor.created_at)}
+                    {formatRelativeTimestamp(monitor.last_checked_at)}
                   </dd>
                 </div>
               </dl>
 
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Button
-                  variant="ghost"
+                  variant="secondary"
                   size="sm"
-                  onClick={() => onManualCheckNotice(monitor)}
+                  onClick={() => onCheckNow(monitor)}
+                  disabled={!monitor.is_active || isChecking}
                   className="h-8 px-2.5 text-xs"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Check Now</span>
+                  <RefreshCw
+                    className={isChecking ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'}
+                    aria-hidden="true"
+                  />
+                  <span>{isChecking ? 'Checking…' : 'Check Now'}</span>
                 </Button>
+
+                <Link
+                  to={`/history?monitor_id=${monitor.id}`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-text-primary shadow-surface-sm transition-colors hover:bg-surface-hover"
+                >
+                  <History className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>History</span>
+                </Link>
 
                 {monitor.is_active ? (
                   <Button

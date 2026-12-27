@@ -2,6 +2,8 @@ export type TimeRange = '24h' | '7d' | '30d' | '90d'
 
 export type MonitorHealthStatus = 'operational' | 'down' | 'paused' | 'pending'
 
+export type MonitorCurrentStatus = 'unknown' | 'up' | 'down'
+
 export type MonitorFilterStatus = 'all' | 'active' | 'paused'
 
 export interface Monitor {
@@ -13,6 +15,14 @@ export interface Monitor {
   timeout: number
   expected_status_codes: string[]
   is_active: boolean
+  current_status?: MonitorCurrentStatus
+  last_checked_at?: string | null
+  next_check_at?: string | null
+  consecutive_failures?: number
+  last_response_time_ms?: number | null
+  last_http_status?: number | null
+  last_error?: string | null
+  check_in_progress?: boolean
   created_at: string | null
   updated_at: string | null
 }
@@ -59,10 +69,101 @@ export interface MonitorDeleteResponse {
   message: string
 }
 
+export interface CheckNowResponse {
+  message: string
+  status: 'queued'
+  monitor_id: number
+  queued_at: string
+}
+
+export interface MonitorCheckRecord {
+  id: number
+  monitor_id: number
+  monitor?: {
+    id: number
+    name: string
+    url: string
+  } | null
+  status: 'up' | 'down'
+  http_status_code: number | null
+  response_time_ms: number | null
+  error_message: string | null
+  checked_at: string
+  created_at: string | null
+}
+
+export interface PaginationMeta {
+  current_page: number
+  last_page: number
+  per_page: number
+  total: number
+  from: number | null
+  to: number | null
+}
+
+export interface MonitorCheckListResponse {
+  data: MonitorCheckRecord[]
+  meta: PaginationMeta
+}
+
+export interface MonitorCheckListParams {
+  page?: number
+  perPage?: number
+  monitorId?: number | null
+  status?: 'all' | 'up' | 'down'
+  range?: TimeRange
+}
+
+export interface IncidentRecord {
+  id: number
+  monitor_id: number
+  monitor?: {
+    id: number
+    name: string
+    url: string
+    current_status?: MonitorCurrentStatus
+    is_active?: boolean
+  } | null
+  title: string
+  description: string | null
+  status: 'open' | 'resolved'
+  started_at: string
+  resolved_at: string | null
+  duration_seconds: number
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface IncidentListMeta extends PaginationMeta {
+  open_incidents: number
+  resolved_incidents: number
+}
+
+export interface IncidentListResponse {
+  data: IncidentRecord[]
+  meta: IncidentListMeta
+}
+
+export interface IncidentDetailResponse {
+  data: IncidentRecord
+  checks: MonitorCheckRecord[]
+}
+
+export interface IncidentListParams {
+  page?: number
+  perPage?: number
+  monitorId?: number | null
+  status?: 'all' | 'open' | 'resolved'
+  range?: TimeRange
+}
+
 export interface DashboardSummary {
   totalMonitors: number
+  activeMonitors?: number
+  pausedMonitors?: number
   operational: number
   down: number
+  unknown?: number
   overallUptimePercent: number | null
 }
 
@@ -82,19 +183,24 @@ export interface MonitorSummary {
   id: number | string
   name: string
   url: string
+  isActive?: boolean
   status: MonitorHealthStatus
   responseTimeMs: number | null
   lastCheckedAt: string | null
+  lastHttpStatus?: number | null
   uptimePercent: number | null
+  checkInProgress?: boolean
 }
 
 export interface IncidentSummary {
   id: number | string
+  monitorId?: number
   monitorName: string
   status: 'ongoing' | 'resolved'
   summary: string
   startedAt: string
   resolvedAt: string | null
+  durationSeconds?: number
 }
 
 export interface ActivityItem {

@@ -9,6 +9,7 @@ import { apiClient, createQueryClient } from '../lib'
 import { AppRoutes } from '../routes'
 import * as authService from '../services/authService'
 import * as healthService from '../services/healthService'
+import * as monitoringService from '../services/monitoringService'
 import * as monitorService from '../services/monitorService'
 import type { AdminUser } from '../types'
 
@@ -79,6 +80,12 @@ describe('Administrator authentication flow', () => {
       application: 'UptimeWatch',
       version: '1.0.0',
     })
+    vi.spyOn(monitoringService, 'fetchDashboardOverview').mockImplementation(
+      async (range) => ({
+        endpointStatus: 'connected',
+        data: monitoringService.createEmptyDashboardOverview(range),
+      }),
+    )
     vi.spyOn(monitorService, 'fetchMonitors').mockResolvedValue({
       data: [],
       meta: {

@@ -3,6 +3,7 @@ import { AppShell, DashboardLayout } from '../components/layout'
 import {
   DashboardOverviewPage,
   HistoryPage,
+  IncidentDetailPage,
   IncidentsPage,
   LoginPage,
   MonitorsPage,
@@ -37,6 +38,7 @@ export function AppRoutes() {
           <Route path="/dashboard" element={<DashboardOverviewPage />} />
           <Route path="/monitors" element={<MonitorsPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
+          <Route path="/incidents/:id" element={<IncidentDetailPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />

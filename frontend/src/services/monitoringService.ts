@@ -1,10 +1,5 @@
-import type {
-  DashboardOverviewData,
-  DashboardOverviewResult,
-  MonitorSummary,
-  TimeRange,
-} from '../types'
-import { fetchMonitors } from './monitorService'
+import { apiClient } from '../lib'
+import type { DashboardOverviewData, DashboardOverviewResult, TimeRange } from '../types'
 
 export const TIME_RANGE_OPTIONS: ReadonlyArray<{
   value: TimeRange
@@ -22,8 +17,11 @@ export function createEmptyDashboardOverview(range: TimeRange): DashboardOvervie
     range,
     summary: {
       totalMonitors: 0,
+      activeMonitors: 0,
+      pausedMonitors: 0,
       operational: 0,
       down: 0,
+      unknown: 0,
       overallUptimePercent: null,
     },
     uptimeHistory: [],
@@ -38,34 +36,13 @@ export async function fetchDashboardOverview(
   range: TimeRange,
   signal?: AbortSignal,
 ): Promise<DashboardOverviewResult> {
-  const response = await fetchMonitors({ page: 1, perPage: 50 }, signal)
-
-  const monitorSummaries: MonitorSummary[] = response.data.map((monitor) => ({
-    id: monitor.id,
-    name: monitor.name,
-    url: monitor.url,
-    // Unchecked websites are NEVER classified as operational; active monitors show pending ("Not checked yet")
-    status: monitor.is_active ? 'pending' : 'paused',
-    responseTimeMs: null,
-    lastCheckedAt: null,
-    uptimePercent: null,
-  }))
+  const response = await apiClient.get<DashboardOverviewData>('/dashboard/overview', {
+    params: { range },
+    signal,
+  })
 
   return {
     endpointStatus: 'connected',
-    data: {
-      range,
-      summary: {
-        totalMonitors: response.meta.total_monitors,
-        operational: 0,
-        down: 0,
-        overallUptimePercent: null,
-      },
-      uptimeHistory: [],
-      responseTimeHistory: [],
-      monitors: monitorSummaries,
-      recentIncidents: [],
-      recentActivity: [],
-    },
+    data: response.data,
   }
 }

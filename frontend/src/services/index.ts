@@ -3,10 +3,15 @@ export { fetchHealthStatus } from './healthService'
 export {
   createMonitor,
   deleteMonitor,
+  fetchAllChecks,
+  fetchIncidentDetail,
+  fetchIncidents,
   fetchMonitor,
+  fetchMonitorChecks,
   fetchMonitors,
   pauseMonitor,
   resumeMonitor,
+  triggerMonitorCheckNow,
   updateMonitor,
 } from './monitorService'
 export {

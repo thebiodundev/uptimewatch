@@ -1,6 +1,7 @@
 import { ArrowUpRight, Clock } from 'lucide-react'
 import { Link } from 'react-router'
 import type { ActivityItem } from '../../types'
+import { formatRelativeTimestamp } from '../../utils'
 import { Card, EmptyState, ErrorState, Skeleton } from '../ui'
 
 interface RecentActivityCardProps {
@@ -26,7 +27,7 @@ export function RecentActivityCard({
         <div>
           <h2 className="text-sm font-semibold text-text-primary">Recent Activity</h2>
           <p className="mt-0.5 text-xs text-text-muted">
-            Audit stream of checks, status changes, and alert deliveries
+            Audit stream of checks, status changes, and incident transitions
           </p>
         </div>
 
@@ -66,7 +67,7 @@ export function RecentActivityCard({
           compact
           icon={Clock}
           title="No monitoring activity yet"
-          description="Check executions, monitor updates, and notification deliveries will be recorded here."
+          description="Check executions, incident openings, and recoveries will be recorded here."
         />
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border">
@@ -83,7 +84,9 @@ export function RecentActivityCard({
                   {item.description}
                 </p>
               </div>
-              <span className="shrink-0 text-xs text-text-muted">{item.occurredAt}</span>
+              <span className="shrink-0 text-xs text-text-muted">
+                {formatRelativeTimestamp(item.occurredAt)}
+              </span>
             </li>
           ))}
         </ul>

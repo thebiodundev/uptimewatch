@@ -1,6 +1,7 @@
 import { AlertTriangle, ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router'
 import type { IncidentSummary } from '../../types'
+import { formatRelativeTimestamp } from '../../utils'
 import { Badge, Card, EmptyState, ErrorState, Skeleton } from '../ui'
 
 interface RecentIncidentsCardProps {
@@ -71,24 +72,28 @@ export function RecentIncidentsCard({
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border">
           {incidents.map((incident) => (
-            <li
-              key={incident.id}
-              className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-text-primary">
-                  {incident.monitorName}
-                </p>
-                <p className="mt-0.5 truncate text-xs text-text-secondary">
-                  {incident.summary}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2.5">
-                <span className="text-xs text-text-muted">{incident.startedAt}</span>
-                <Badge tone={incident.status === 'ongoing' ? 'error' : 'ok'} showDot>
-                  {incident.status === 'ongoing' ? 'Ongoing' : 'Resolved'}
-                </Badge>
-              </div>
+            <li key={incident.id}>
+              <Link
+                to={`/incidents/${incident.id}`}
+                className="flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-surface-hover sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-text-primary">
+                    {incident.monitorName}
+                  </p>
+                  <p className="mt-0.5 truncate text-xs text-text-secondary">
+                    {incident.summary}
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <span className="text-xs text-text-muted">
+                    {formatRelativeTimestamp(incident.startedAt)}
+                  </span>
+                  <Badge tone={incident.status === 'ongoing' ? 'error' : 'ok'} showDot>
+                    {incident.status === 'ongoing' ? 'Open' : 'Resolved'}
+                  </Badge>
+                </div>
+              </Link>
             </li>
           ))}
         </ul>

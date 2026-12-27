@@ -8,6 +8,7 @@ import { THEME_STORAGE_KEY, createQueryClient } from '../lib'
 import { AppRoutes } from '../routes'
 import * as authService from '../services/authService'
 import * as healthService from '../services/healthService'
+import * as monitoringService from '../services/monitoringService'
 import * as monitorService from '../services/monitorService'
 import type { AdminUser, Monitor, MonitorListResponse } from '../types'
 
@@ -310,13 +311,27 @@ describe('MonitorsPage (Stage 4 Website Management)', () => {
         return { message: 'Monitor deleted successfully.' }
       })
 
+    const checkNowSpy = vi
+      .spyOn(monitorService, 'triggerMonitorCheckNow')
+      .mockResolvedValue({
+        message: 'Monitor check has been queued.',
+        status: 'queued',
+        monitor_id: 1,
+        queued_at: '2026-12-27T10:05:00.000000Z',
+      })
+
     renderMonitorsRoute()
 
     await screen.findAllByText('Marketing Site')
 
-    // Manual Check Now Stage 5 notice
+    // Manual Check Now real queued flow
     await user.click(screen.getByRole('button', { name: /check marketing site now/i }))
-    expect(screen.getByRole('status')).toHaveTextContent(/stage 5/i)
+    await waitFor(() => {
+      expect(checkNowSpy).toHaveBeenCalledWith(1)
+    })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /monitor check has been queued\./i,
+    )
 
     // Edit monitor
     await user.click(screen.getByRole('button', { name: /edit marketing site/i }))
@@ -377,9 +392,45 @@ describe('MonitorsPage (Stage 4 Website Management)', () => {
   })
 
   it('integrates real monitors on /dashboard without fabricating operational or uptime metrics', async () => {
-    vi.spyOn(monitorService, 'fetchMonitors').mockResolvedValue(
-      buildListResponse(sampleMonitors),
-    )
+    vi.spyOn(monitoringService, 'fetchDashboardOverview').mockResolvedValue({
+      endpointStatus: 'connected',
+      data: {
+        range: '24h',
+        summary: {
+          totalMonitors: 2,
+          activeMonitors: 1,
+          pausedMonitors: 1,
+          operational: 0,
+          down: 0,
+          unknown: 1,
+          overallUptimePercent: null,
+        },
+        uptimeHistory: [],
+        responseTimeHistory: [],
+        monitors: [
+          {
+            id: 1,
+            name: 'Marketing Site',
+            url: 'https://example.com',
+            status: 'pending',
+            responseTimeMs: null,
+            lastCheckedAt: null,
+            uptimePercent: null,
+          },
+          {
+            id: 2,
+            name: 'Legacy Portal',
+            url: 'https://legacy.example.org',
+            status: 'paused',
+            responseTimeMs: null,
+            lastCheckedAt: null,
+            uptimePercent: null,
+          },
+        ],
+        recentIncidents: [],
+        recentActivity: [],
+      },
+    })
 
     renderMonitorsRoute(['/dashboard'])
 

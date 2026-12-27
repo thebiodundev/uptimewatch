@@ -11,6 +11,7 @@ import {
   PaginationControls,
 } from '../components/ui'
 import {
+  useCheckMonitorNow,
   useCreateMonitor,
   useDeleteMonitor,
   useMonitors,
@@ -32,6 +33,12 @@ interface FeedbackBanner {
   message: string
 }
 
+interface PendingManualCheck {
+  monitorId: number
+  monitorName: string
+  previousCheckedAt: string | null
+}
+
 export function MonitorsPage() {
   const [statusFilter, setStatusFilter] = useState<MonitorFilterStatus>('all')
   const [searchInput, setSearchInput] = useState('')
@@ -49,6 +56,9 @@ export function MonitorsPage() {
   })
   const [monitorToDelete, setMonitorToDelete] = useState<Monitor | null>(null)
   const [togglingMonitorId, setTogglingMonitorId] = useState<number | null>(null)
+  const [pendingManualCheck, setPendingManualCheck] = useState<PendingManualCheck | null>(
+    null,
+  )
   const [feedback, setFeedback] = useState<FeedbackBanner | null>(null)
 
   useEffect(() => {
@@ -67,23 +77,77 @@ export function MonitorsPage() {
     isError,
     error,
     refetch,
-  } = useMonitors({
-    page,
-    perPage: 10,
-    search: debouncedSearch,
-    status: statusFilter,
-  })
+  } = useMonitors(
+    {
+      page,
+      perPage: 10,
+      search: debouncedSearch,
+      status: statusFilter,
+    },
+    { pollFast: pendingManualCheck !== null },
+  )
 
   const createMutation = useCreateMonitor()
   const updateMutation = useUpdateMonitor()
   const pauseMutation = usePauseMonitor()
   const resumeMutation = useResumeMonitor()
   const deleteMutation = useDeleteMonitor()
+  const checkNowMutation = useCheckMonitorNow()
 
   const monitors = monitorsResponse?.data ?? []
   const meta = monitorsResponse?.meta
   const totalConfigured = meta?.total_monitors ?? 0
   const hasFiltersActive = debouncedSearch.length > 0 || statusFilter !== 'all'
+
+  // Observe when a manually queued check finishes executing in the queue worker
+  useEffect(() => {
+    if (!pendingManualCheck) {
+      return
+    }
+
+    const updatedMonitor = monitors.find((m) => m.id === pendingManualCheck.monitorId)
+    if (!updatedMonitor) {
+      return
+    }
+
+    const latestCheckedAt = updatedMonitor.last_checked_at ?? null
+    const completed =
+      latestCheckedAt !== null &&
+      latestCheckedAt !== pendingManualCheck.previousCheckedAt &&
+      !updatedMonitor.check_in_progress
+
+    if (!completed) {
+      return
+    }
+
+    setPendingManualCheck(null)
+
+    if (updatedMonitor.current_status === 'up' && !updatedMonitor.last_error) {
+      const detail = [
+        updatedMonitor.last_http_status
+          ? `HTTP ${updatedMonitor.last_http_status}`
+          : null,
+        updatedMonitor.last_response_time_ms !== null &&
+        updatedMonitor.last_response_time_ms !== undefined
+          ? `${updatedMonitor.last_response_time_ms} ms`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+
+      setFeedback({
+        tone: 'ok',
+        message: detail
+          ? `Check passed for "${updatedMonitor.name}" (${detail}).`
+          : `Check passed for "${updatedMonitor.name}".`,
+      })
+    } else if (updatedMonitor.last_error) {
+      setFeedback({
+        tone: 'error',
+        message: `Check failed for "${updatedMonitor.name}": ${updatedMonitor.last_error}`,
+      })
+    }
+  }, [monitors, pendingManualCheck])
 
   function openCreateModal() {
     setFormModalState({ isOpen: true, mode: 'create', monitor: null })
@@ -180,11 +244,34 @@ export function MonitorsPage() {
     }
   }
 
-  function handleManualCheckNotice(monitor: Monitor) {
-    setFeedback({
-      tone: 'info',
-      message: `Manual checks for "${monitor.name}" will be available in Stage 5 once the HTTP monitoring engine is implemented.`,
-    })
+  async function handleCheckNow(monitor: Monitor) {
+    try {
+      const response = await checkNowMutation.mutateAsync(monitor.id)
+      setPendingManualCheck({
+        monitorId: monitor.id,
+        monitorName: monitor.name,
+        previousCheckedAt: monitor.last_checked_at ?? null,
+      })
+      setFeedback({
+        tone: 'info',
+        message:
+          response.message ||
+          `Check queued for "${monitor.name}". Waiting for queue worker result…`,
+      })
+    } catch (mutationError: unknown) {
+      setFeedback({
+        tone: 'error',
+        message: formatApiError(mutationError),
+      })
+    }
+  }
+
+  const checkingMonitorIds = new Set<number>()
+  if (pendingManualCheck) {
+    checkingMonitorIds.add(pendingManualCheck.monitorId)
+  }
+  if (checkNowMutation.isPending && typeof checkNowMutation.variables === 'number') {
+    checkingMonitorIds.add(checkNowMutation.variables)
   }
 
   return (
@@ -200,7 +287,8 @@ export function MonitorsPage() {
             </Badge>
           </div>
           <p className="mt-1 text-sm text-text-secondary">
-            Add, configure, pause, resume, and remove websites tracked by UptimeWatch.
+            Add, configure, check, pause, resume, and remove websites tracked by
+            UptimeWatch.
           </p>
         </div>
 
@@ -354,11 +442,12 @@ export function MonitorsPage() {
               monitors={monitors}
               isLoading={isPending}
               togglingMonitorId={togglingMonitorId}
+              checkingMonitorIds={checkingMonitorIds}
               onEdit={openEditModal}
               onPause={(monitor) => void handlePause(monitor)}
               onResume={(monitor) => void handleResume(monitor)}
               onDelete={setMonitorToDelete}
-              onManualCheckNotice={handleManualCheckNotice}
+              onCheckNow={(monitor) => void handleCheckNow(monitor)}
             />
 
             {meta && (
@@ -395,7 +484,7 @@ export function MonitorsPage() {
             ? `Are you sure you want to delete "${monitorToDelete.name}" (${monitorToDelete.url})?`
             : ''
         }
-        consequence="This monitor will be removed from your active list and excluded from future uptime checks and dashboard metrics."
+        consequence="This monitor will be removed from your active list and excluded from future scheduled checks and dashboard metrics."
         confirmLabel={deleteMutation.isPending ? 'Deleting…' : 'Delete monitor'}
         isConfirming={deleteMutation.isPending}
         destructive

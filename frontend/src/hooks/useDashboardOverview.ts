@@ -11,5 +11,7 @@ export function useDashboardOverview(range: TimeRange) {
     queryKey: dashboardOverviewQueryKey(range),
     queryFn: ({ signal }) => fetchDashboardOverview(range, signal),
     retry: false,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
   })
 }

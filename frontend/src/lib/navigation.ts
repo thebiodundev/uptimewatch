@@ -108,6 +108,19 @@ export function getNavigationMeta(pathname: string): {
     }
   }
 
+  if (pathname.startsWith('/incidents/')) {
+    const incidentId = pathname.replace('/incidents/', '')
+    return {
+      title: `Incident #${incidentId}`,
+      breadcrumbs: [
+        { label: 'UptimeWatch', to: '/dashboard' },
+        { label: 'Incidents', to: '/incidents' },
+        { label: `#${incidentId}` },
+      ],
+      item: matched,
+    }
+  }
+
   return {
     title: matched.pageTitle,
     breadcrumbs: [

@@ -298,3 +298,76 @@ export function formatMonitorDate(isoDate: string | null): string {
     year: 'numeric',
   }).format(date)
 }
+
+export function formatDateTime(isoDate: string | null | undefined): string {
+  if (!isoDate) {
+    return '—'
+  }
+
+  const date = new Date(isoDate)
+  if (Number.isNaN(date.getTime())) {
+    return isoDate
+  }
+
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(date)
+}
+
+export function formatRelativeTimestamp(isoDate: string | null | undefined): string {
+  if (!isoDate) {
+    return 'Not checked yet'
+  }
+
+  const date = new Date(isoDate)
+  if (Number.isNaN(date.getTime())) {
+    return isoDate
+  }
+
+  const diffSeconds = Math.floor((Date.now() - date.getTime()) / 1000)
+
+  if (diffSeconds < 0) {
+    return formatDateTime(isoDate)
+  }
+  if (diffSeconds < 45) {
+    return 'Just now'
+  }
+  if (diffSeconds < 3600) {
+    const mins = Math.floor(diffSeconds / 60)
+    return `${mins}m ago`
+  }
+  if (diffSeconds < 86400) {
+    const hours = Math.floor(diffSeconds / 3600)
+    return `${hours}h ago`
+  }
+
+  return formatDateTime(isoDate)
+}
+
+export function formatDurationSeconds(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return '0s'
+  }
+
+  const total = Math.floor(seconds)
+  if (total < 60) {
+    return `${total}s`
+  }
+
+  const days = Math.floor(total / 86400)
+  const hours = Math.floor((total % 86400) / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const secs = total % 60
+
+  if (days > 0) {
+    return hours > 0 ? `${days}d ${hours}h` : `${days}d`
+  }
+  if (hours > 0) {
+    return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
+  }
+  return secs > 0 ? `${minutes}m ${secs}s` : `${minutes}m`
+}

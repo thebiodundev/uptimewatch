@@ -1,6 +1,7 @@
 import { ArrowUpRight, Globe, Plus } from 'lucide-react'
 import { Link } from 'react-router'
 import type { MonitorHealthStatus, MonitorSummary } from '../../types'
+import { formatRelativeTimestamp } from '../../utils'
 import { Badge, Card, EmptyState, ErrorState, Skeleton } from '../ui'
 
 interface MonitorStatusTableProps {
@@ -155,7 +156,7 @@ export function MonitorStatusTable({
                             : `${monitor.responseTimeMs} ms`}
                         </td>
                         <td className="px-4 py-3.5 text-xs text-text-secondary">
-                          {monitor.lastCheckedAt ?? 'Not checked yet'}
+                          {formatRelativeTimestamp(monitor.lastCheckedAt)}
                         </td>
                         <td className="px-5 py-3.5 text-right font-mono text-xs font-medium tabular-nums text-text-primary">
                           {monitor.uptimePercent === null

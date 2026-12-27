@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Services\Monitoring\CurlHttpProbeClient;
 use App\Services\Monitoring\DnsResolver;
+use App\Services\Monitoring\HttpProbeClient;
 use App\Services\Monitoring\NativeDnsResolver;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -18,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(DnsResolver::class, NativeDnsResolver::class);
+        $this->app->bind(HttpProbeClient::class, CurlHttpProbeClient::class);
     }
 
     /**
@@ -41,6 +44,19 @@ class AppServiceProvider extends ServiceProvider
                     ->by('ip:'.$ip)
                     ->response($tooManyAttemptsResponse),
             ];
+        });
+
+        RateLimiter::for('monitor-check-now', function (Request $request): Limit {
+            $monitorParam = $request->route('monitor');
+            $monitorId = is_object($monitorParam) && isset($monitorParam->id)
+                ? (string) $monitorParam->id
+                : (string) $monitorParam;
+
+            return Limit::perMinute(10)
+                ->by("check-now:{$monitorId}|{$request->ip()}")
+                ->response(static fn (Request $req, array $headers) => response()->json([
+                    'message' => 'Too many manual check requests. Please wait a moment and try again.',
+                ], 429, $headers));
         });
     }
 }

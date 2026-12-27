@@ -116,7 +116,69 @@ curl -s http://127.0.0.1:5173/api/v1/health
 
 ---
 
-## 4. Testing, Linting & Formatting
+## 3. Running the Automated Monitoring Engine Locally (4 Terminals)
+
+Start all four processes in separate terminals during local development:
+
+**Terminal 1 — Laravel API Server (port `8000`)**
+```bash
+cd backend
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+**Terminal 2 — Vite Frontend Dev Server (port `5173`)**
+```bash
+cd frontend
+npm run dev
+```
+
+**Terminal 3 — Laravel Database Queue Worker**
+```bash
+cd backend
+php artisan queue:work database --tries=2 --backoff=10 --timeout=60
+```
+
+**Terminal 4 — Laravel Scheduler (runs `uptimewatch:dispatch-checks` every minute)**
+```bash
+cd backend
+php artisan schedule:work
+```
+
+### Queue Maintenance Commands
+
+```bash
+cd backend
+php artisan queue:failed        # List failed monitoring jobs
+php artisan queue:retry all     # Retry failed jobs
+php artisan queue:flush         # Clear resolved failed jobs
+php artisan schedule:list       # Inspect scheduled monitoring commands
+```
+
+---
+
+## 4. Production Deployment (Linux VPS / cPanel & WHM)
+
+Do **not** rely on `php artisan serve` or `php artisan schedule:work` in production.
+
+1. **Cron Scheduler (every minute)** — configure via `crontab -e` or cPanel Cron Jobs:
+   ```cron
+   * * * * * cd /path/to/uptimewatch/backend && /usr/bin/php artisan schedule:run >> /dev/null 2>&1
+   ```
+2. **Supervised Queue Worker (`systemd` or `supervisor`)**:
+   ```ini
+   [program:uptimewatch-worker]
+   command=/usr/bin/php /path/to/uptimewatch/backend/artisan queue:work database --sleep=3 --tries=2 --backoff=10 --max-time=3600 --timeout=60
+   autostart=true
+   autorestart=true
+   numprocs=2
+   redirect_stderr=true
+   stdout_logfile=/path/to/uptimewatch/backend/storage/logs/worker.log
+   ```
+   On shared/cPanel hosts without `supervisor`, run a guarded cron worker (`queue:work database --stop-when-empty --max-time=55`) every minute alongside `schedule:run`.
+
+---
+
+## 5. Testing, Linting & Formatting
 
 ### Frontend
 

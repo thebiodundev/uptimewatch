@@ -1,5 +1,6 @@
 export { DashboardOverviewPage } from './DashboardOverviewPage'
 export { HistoryPage } from './HistoryPage'
+export { IncidentDetailPage } from './IncidentDetailPage'
 export { IncidentsPage } from './IncidentsPage'
 export { LoginPage } from './LoginPage'
 export { MonitorsPage } from './MonitorsPage'

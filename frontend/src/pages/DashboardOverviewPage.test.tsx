@@ -63,6 +63,36 @@ describe('Stage 3 Dashboard UI', () => {
       application: 'UptimeWatch',
       version: '1.0.0',
     })
+    vi.spyOn(monitoringService, 'fetchDashboardOverview').mockImplementation(
+      async (range) => ({
+        endpointStatus: 'connected',
+        data: monitoringService.createEmptyDashboardOverview(range),
+      }),
+    )
+    vi.spyOn(monitorService, 'fetchAllChecks').mockResolvedValue({
+      data: [],
+      meta: {
+        current_page: 1,
+        last_page: 1,
+        per_page: 20,
+        total: 0,
+        from: null,
+        to: null,
+      },
+    })
+    vi.spyOn(monitorService, 'fetchIncidents').mockResolvedValue({
+      data: [],
+      meta: {
+        current_page: 1,
+        last_page: 1,
+        per_page: 20,
+        total: 0,
+        from: null,
+        to: null,
+        open_incidents: 0,
+        resolved_incidents: 0,
+      },
+    })
     vi.spyOn(monitorService, 'fetchMonitors').mockResolvedValue({
       data: [],
       meta: {
