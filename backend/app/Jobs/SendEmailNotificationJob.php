@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Mail\MonitorDownMail;
 use App\Mail\MonitorRecoveredMail;
+use App\Mail\SecurityAlertMail;
 use App\Mail\TestNotificationMail;
 use App\Models\NotificationLog;
 use App\Models\NotificationSetting;
@@ -133,8 +134,22 @@ class SendEmailNotificationJob implements ShouldQueue
             ]);
     }
 
-    private function buildMailable(NotificationLog $log, NotificationMessageFormatter $formatter): MonitorDownMail|MonitorRecoveredMail|TestNotificationMail
+    private function buildMailable(NotificationLog $log, NotificationMessageFormatter $formatter): MonitorDownMail|MonitorRecoveredMail|SecurityAlertMail|TestNotificationMail
     {
+        if ($log->event_type === NotificationLog::EVENT_SECURITY_ALERT) {
+            $base = rtrim((string) config('notifications.frontend_url', 'http://localhost:5173'), '/');
+            $subject = $log->subject ?: '[UptimeWatch Security] Account Security Alert';
+            $title = trim(str_replace('[UptimeWatch Security]', '', $subject)) ?: 'Account Security Alert';
+
+            return new SecurityAlertMail(
+                alertSubject: $subject,
+                alertTitle: $title,
+                alertSummary: $log->message,
+                occurredAt: $formatter->formatTimestamp($log->created_at ?? now()),
+                dashboardUrl: "{$base}/settings",
+            );
+        }
+
         if ($log->event_type === NotificationLog::EVENT_TEST) {
             return new TestNotificationMail(
                 sentAt: $formatter->formatTimestamp(now()),

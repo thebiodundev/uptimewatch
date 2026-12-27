@@ -134,6 +134,7 @@ class NotificationController extends Controller
             NotificationLog::EVENT_MONITOR_DOWN,
             NotificationLog::EVENT_MONITOR_RECOVERED,
             NotificationLog::EVENT_TEST,
+            NotificationLog::EVENT_SECURITY_ALERT,
         ], true)) {
             $query->where('event_type', $eventType);
         }

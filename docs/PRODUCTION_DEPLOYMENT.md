@@ -27,7 +27,7 @@ This guide describes how to deploy **UptimeWatch** safely to a Linux VPS (Ubuntu
    - `APP_ENV=production` and `APP_DEBUG=false`
    - `APP_URL=https://status.yourdomain.com` and `FRONTEND_URL=https://status.yourdomain.com`
    - Dedicated MySQL user (`DB_USERNAME=uptimewatch_user`, strong `DB_PASSWORD`)
-   - `SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true`, `SESSION_DOMAIN=status.yourdomain.com`
+   - `SESSION_DRIVER=database`, `SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true`, `SESSION_DOMAIN=status.yourdomain.com` (database sessions are required for active session listing and remote session revocation; keep NTP time sync active for RFC 6238 TOTP MFA)
    - `SANCTUM_STATEFUL_DOMAINS=status.yourdomain.com`
    - `CORS_ALLOWED_ORIGINS=https://status.yourdomain.com`
    - `QUEUE_CONNECTION=database`, `CACHE_STORE=database`

@@ -77,11 +77,16 @@ export function LoginPage() {
     setIsSubmitting(true)
 
     try {
-      await login({
+      const result = await login({
         email: email.trim(),
         password,
         remember,
       })
+
+      if (result.mfaRequired) {
+        navigate('/login/mfa', { state: location.state, replace: true })
+        return
+      }
 
       navigate(resolvePostLoginPath(location.state), { replace: true })
     } catch (error: unknown) {

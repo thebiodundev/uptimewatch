@@ -109,7 +109,7 @@ cd backend
 php artisan schedule:work
 ```
 
-See [docs/HEARTBEAT_MONITORING.md](HEARTBEAT_MONITORING.md) for external cron, PHP, Laravel, Node.js, and Python heartbeat integration examples.
+See [docs/HEARTBEAT_MONITORING.md](HEARTBEAT_MONITORING.md) for external cron, PHP, Laravel, Node.js, and Python heartbeat integration examples, and [docs/ACCOUNT_SECURITY.md](ACCOUNT_SECURITY.md) for TOTP MFA setup, recovery codes, active session management, and security notifications.
 
 > **Important:** Whenever you change mail or Telegram environment variables in `backend/.env`, run `php artisan config:clear` and restart the queue worker (`php artisan queue:restart` or Ctrl+C and re-run `queue:work`). Queue workers hold configuration in memory across jobs.
 

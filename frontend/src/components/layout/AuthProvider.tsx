@@ -1,8 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AuthContext, registerUnauthorizedHandler } from '../../lib'
-import { fetchCurrentUser, loginAdmin, logoutAdmin } from '../../services'
-import type { AdminUser, AuthStatus, LoginPayload } from '../../types'
+import {
+  fetchCurrentUser,
+  loginAdmin,
+  logoutAdmin,
+  verifyMfaChallenge,
+  verifyMfaRecoveryCode,
+} from '../../services'
+import type {
+  AdminUser,
+  AuthStatus,
+  LoginPayload,
+  LoginResult,
+  MfaChallengeInfo,
+} from '../../types'
 
 interface AuthProviderProps {
   children: ReactNode
@@ -15,6 +27,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AdminUser | null>(null)
   const [status, setStatus] = useState<AuthStatus>('loading')
   const [sessionExpiredMessage, setSessionExpiredMessage] = useState<string | null>(null)
+  const [pendingMfaChallenge, setPendingMfaChallenge] = useState<MfaChallengeInfo | null>(
+    null,
+  )
 
   const refreshSession = useCallback(async (): Promise<AdminUser | null> => {
     try {
@@ -66,6 +81,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         }
         return null
       })
+      setPendingMfaChallenge(null)
       setStatus('unauthenticated')
     })
 
@@ -75,21 +91,83 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [])
 
   const login = useCallback(
-    async (payload: LoginPayload): Promise<AdminUser> => {
-      const authenticatedUser = await loginAdmin(payload)
+    async (payload: LoginPayload): Promise<LoginResult> => {
+      const outcome = await loginAdmin(payload)
+      if ('mfaRequired' in outcome && outcome.mfaRequired) {
+        setPendingMfaChallenge({
+          challengeToken: outcome.challengeToken,
+          expiresInSeconds: outcome.expiresInSeconds,
+        })
+        setSessionExpiredMessage(null)
+        return {
+          mfaRequired: true,
+          challengeToken: outcome.challengeToken,
+          expiresInSeconds: outcome.expiresInSeconds,
+        }
+      }
+
+      const authenticatedUser = outcome as AdminUser
+      setPendingMfaChallenge(null)
       setUser(authenticatedUser)
       setStatus('authenticated')
       setSessionExpiredMessage(null)
       await queryClient.invalidateQueries()
-      return authenticatedUser
+      return { mfaRequired: false, user: authenticatedUser }
     },
     [queryClient],
   )
+
+  const verifyMfaCode = useCallback(
+    async (code: string): Promise<AdminUser> => {
+      if (!pendingMfaChallenge) {
+        throw new Error('No active MFA challenge. Please sign in again.')
+      }
+
+      const response = await verifyMfaChallenge(pendingMfaChallenge.challengeToken, code)
+      setPendingMfaChallenge(null)
+      setUser(response.user)
+      setStatus('authenticated')
+      setSessionExpiredMessage(null)
+      await queryClient.invalidateQueries()
+      return response.user
+    },
+    [pendingMfaChallenge, queryClient],
+  )
+
+  const verifyMfaRecovery = useCallback(
+    async (
+      recoveryCode: string,
+    ): Promise<{ user: AdminUser; remainingRecoveryCodes?: number }> => {
+      if (!pendingMfaChallenge) {
+        throw new Error('No active MFA challenge. Please sign in again.')
+      }
+
+      const response = await verifyMfaRecoveryCode(
+        pendingMfaChallenge.challengeToken,
+        recoveryCode,
+      )
+      setPendingMfaChallenge(null)
+      setUser(response.user)
+      setStatus('authenticated')
+      setSessionExpiredMessage(null)
+      await queryClient.invalidateQueries()
+      return {
+        user: response.user,
+        remainingRecoveryCodes: response.remaining_recovery_codes,
+      }
+    },
+    [pendingMfaChallenge, queryClient],
+  )
+
+  const cancelMfaChallenge = useCallback(() => {
+    setPendingMfaChallenge(null)
+  }, [])
 
   const logout = useCallback(async (): Promise<void> => {
     try {
       await logoutAdmin()
     } finally {
+      setPendingMfaChallenge(null)
       setUser(null)
       setStatus('unauthenticated')
       setSessionExpiredMessage(null)
@@ -107,7 +185,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       status,
       isAuthenticated: status === 'authenticated' && user !== null,
       sessionExpiredMessage,
+      pendingMfaChallenge,
       login,
+      verifyMfaCode,
+      verifyMfaRecovery,
+      cancelMfaChallenge,
       logout,
       refreshSession,
       clearSessionExpiredMessage,
@@ -116,7 +198,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       user,
       status,
       sessionExpiredMessage,
+      pendingMfaChallenge,
       login,
+      verifyMfaCode,
+      verifyMfaRecovery,
+      cancelMfaChallenge,
       logout,
       refreshSession,
       clearSessionExpiredMessage,

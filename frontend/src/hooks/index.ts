@@ -45,6 +45,14 @@ export {
   useUpdateGlobalSla,
 } from './useReports'
 export {
+  securityRootQueryKey,
+  useActiveSessions,
+  useAuthActivity,
+  useMfaStatus,
+  useSecurityMutations,
+  useSecurityNotifications,
+} from './useSecurity'
+export {
   statusPagesRootQueryKey,
   useMaintenanceWindows,
   usePublicStatusHistory,

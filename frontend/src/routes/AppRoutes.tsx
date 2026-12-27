@@ -8,6 +8,7 @@ import {
   IncidentDetailPage,
   IncidentsPage,
   LoginPage,
+  MfaChallengePage,
   MonitorReportDetailPage,
   MonitorsPage,
   NotFoundPage,
@@ -39,6 +40,7 @@ export function AppRoutes() {
       <Route element={<PublicShellOutlet />}>
         <Route element={<GuestRoute />}>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/login/mfa" element={<MfaChallengePage />} />
         </Route>
       </Route>
 

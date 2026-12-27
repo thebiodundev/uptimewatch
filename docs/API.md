@@ -34,11 +34,28 @@ Errors under `/api/v1/*` always return JSON with a `message` field:
 - `GET /api/v1/health` — Public **application liveness** probe (`{"status": "ok", "application": "UptimeWatch", "version": "1.0.0"}`). Fast, zero DB queries, never exposes environment or infrastructure metadata.
 - `GET /api/v1/health/ready` — Public **dependency readiness** probe (rate-limited `throttle:public-status`). Verifies `application`, `database` (`SELECT 1`), `queue` (connection & table availability), and `scheduler` (heartbeat from `uptimewatch:dispatch-checks`). Returns HTTP `200` (`status: "ok"` or `"degraded"` when scheduler heartbeat is stale/not started) or HTTP `503 Service Unavailable` (`status: "unhealthy"`) when the database or queue backend is unreachable. Never leaks credentials, paths, or exception details.
 
-### Sanctum SPA Authentication
+### Sanctum SPA Authentication & Two-Step MFA
 - `GET /sanctum/csrf-cookie` — Sets `XSRF-TOKEN` and session cookies (`204 No Content`).
-- `POST /api/v1/auth/login` — Authenticates the single administrator (`throttle:login`, regenerates session ID).
-- `GET /api/v1/auth/me` — Returns current administrator (`auth:sanctum`).
-- `POST /api/v1/auth/logout` — Invalidates session and rotates CSRF token (`auth:sanctum`).
+- `POST /api/v1/auth/login` — Authenticates the single administrator (`throttle:login`). If MFA is disabled, regenerates session and returns `user`; if MFA is enabled, issues a 5-minute single-use session-bound challenge (`mfa_required: true`, `challenge_token`) without establishing a session.
+- `POST /api/v1/auth/mfa/verify` — Verifies a 6-digit RFC 6238 TOTP code against the active session-bound challenge (`throttle:mfa-verify`), prevents TOTP replay, regenerates session, and completes login.
+- `POST /api/v1/auth/mfa/recovery` — Verifies and atomically consumes a single-use recovery code against the active session-bound challenge (`throttle:mfa-verify`) to complete login.
+- `GET /api/v1/auth/me` — Returns current administrator (`auth:sanctum`). Never exposes MFA secrets or recovery hashes.
+- `POST /api/v1/auth/logout` — Records logout activity, invalidates session, and rotates CSRF token (`auth:sanctum`).
+
+### Account Security Endpoints (`auth:sanctum`)
+- `GET /api/v1/security/mfa` — Returns MFA status (`enabled`, `confirmed_at`, `has_pending_setup`, `remaining_recovery_codes`).
+- `POST /api/v1/security/mfa/setup` — Generates an encrypted pending TOTP secret and returns local SVG QR data URI (`data:image/svg+xml;base64,...`) and manual setup key once.
+- `DELETE /api/v1/security/mfa/setup` — Cancels unconfirmed MFA enrollment.
+- `POST /api/v1/security/mfa/confirm` — Verifies initial 6-digit TOTP code, activates MFA, and returns 10 single-use recovery codes **once**.
+- `POST /api/v1/security/mfa/recovery-codes/regenerate` — Requires a fresh valid 6-digit TOTP code, invalidates old recovery codes, and returns 10 new recovery codes **once**.
+- `POST /api/v1/security/mfa/disable` — Requires `current_password` plus a valid 6-digit TOTP `code` or unused `recovery_code` to disable MFA and delete all recovery codes.
+- `GET /api/v1/security/sessions` — Lists active non-expired administrator sessions with `is_current`, IP address, browser/OS label, and last activity.
+- `DELETE /api/v1/security/sessions/{sessionId}` — Revokes a specific non-current session.
+- `POST /api/v1/security/sessions/revoke-others` — Revokes all other active sessions and non-current Sanctum tokens.
+- `POST /api/v1/security/sessions/revoke-all` — Revokes all sessions including current and signs out.
+- `GET /api/v1/security/activity` — Paginated, filterable authentication & security activity audit log (`event_type`, `per_page`).
+- `PUT /api/v1/security/password` — Validates current password and strong new passphrase (12+ chars, mixed case, number, symbol), updates password, and revokes all other sessions.
+- `GET /api/v1/security/notifications` & `PUT /api/v1/security/notifications` — Read and update optional security alert toggles (new device login, suspicious failed logins, MFA changes, password changes).
 
 ---
 

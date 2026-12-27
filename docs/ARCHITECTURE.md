@@ -1,6 +1,6 @@
 # UptimeWatch Architecture
 
-This document describes the architecture of **UptimeWatch** through **Stage 10** (Foundation, Single-Admin Authentication, Dashboard UI, Website Management, Automated Monitoring Engine, Email & Telegram Notifications, Reports & Analytics, Public Status Pages, Production Hardening & Reliability, and External Heartbeat Monitoring).
+This document describes the architecture of **UptimeWatch** through **Stage 11** (Foundation, Single-Admin Authentication, Dashboard UI, Website Management, Automated Monitoring Engine, Email & Telegram Notifications, Reports & Analytics, Public Status Pages, Production Hardening & Reliability, External Heartbeat Monitoring, and MFA & Advanced Account Security).
 
 ## High-Level Topology
 
@@ -77,6 +77,12 @@ The backend preserves the standard Laravel 13 directory layout in `backend/`.
   - `heartbeat_monitors`: soft-deletable external push monitors storing `public_id`, SHA-256 `token_hash` (hidden), masked `token_prefix`, `expected_interval_minutes`, `grace_period_minutes`, `is_active`, `current_status` (`pending`/`up`/`down`), `last_heartbeat_at`, `next_expected_at`, and `last_incident_at`.
   - `heartbeat_events`: incoming heartbeat audit history (`heartbeat_monitor_id`, `received_at`, sanitized `user_agent`, and bounded optional `metadata`).
   - `incidents` extended with `source_type` (`website` | `heartbeat`) and nullable `heartbeat_monitor_id`; `status_page_services` extended with nullable `heartbeat_monitor_id` so heartbeat monitors can appear on public status pages without leaking tokens.
+- Stage 11:
+  - `users` extended with Laravel-encrypted `mfa_secret` and `mfa_pending_secret` (both `#[Hidden]`), `mfa_confirmed_at`, and `mfa_last_used_window` (for TOTP replay prevention).
+  - `mfa_recovery_codes`: SHA-256 hashed single-use recovery codes (`user_id`, `code_hash`, `used_at`).
+  - `mfa_challenges`: short-lived (5-min), single-use, session-bound MFA login challenges (`challenge_token_hash`, `session_id`, `attempts`, `expires_at`, `consumed_at`).
+  - `auth_activities`: indexed audit trail of sign-ins, failed attempts, MFA checks, recovery code usage, session revocations, and password changes.
+  - `notification_settings` extended with optional security alert toggles (`security_notify_new_device`, `security_notify_failed_logins`, `security_notify_mfa_changes`, `security_notify_password_changed`).
 
 ---
 

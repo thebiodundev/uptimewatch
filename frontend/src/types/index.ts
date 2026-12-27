@@ -4,8 +4,10 @@ export type {
   AuthContextValue,
   AuthMeResponse,
   AuthStatus,
+  LoginAdminOutcome,
   LoginPayload,
   LoginResponse,
+  LoginResult,
   LogoutResponse,
 } from './auth'
 export type {
@@ -132,4 +134,18 @@ export type {
   StatusPageServiceHeartbeatInfo,
   StatusPageServiceMonitorInfo,
 } from './statusPages'
+export type {
+  ActiveSessionRecord,
+  AuthActivityListResponse,
+  AuthActivityRecord,
+  ChangePasswordPayload,
+  MfaChallengeInfo,
+  MfaConfirmResponse,
+  MfaSetupData,
+  MfaStatusData,
+  MfaVerifyResponse,
+  RegenerateRecoveryCodesResponse,
+  SecurityNotificationsData,
+  UpdateSecurityNotificationsPayload,
+} from './security'
 export type { ThemeContextValue, ThemeMode } from './theme'

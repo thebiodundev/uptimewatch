@@ -17,6 +17,10 @@ use Illuminate\Database\Eloquent\Model;
     'telegram_notify_recovered',
     'notify_on_down',
     'notify_on_recovery',
+    'security_notify_new_device',
+    'security_notify_failed_logins',
+    'security_notify_mfa_changes',
+    'security_notify_password_changed',
     'max_retry_attempts',
     'retry_backoff_seconds',
 ])]
@@ -49,6 +53,10 @@ class NotificationSetting extends Model
         'telegram_notify_recovered' => true,
         'notify_on_down' => true,
         'notify_on_recovery' => true,
+        'security_notify_new_device' => true,
+        'security_notify_failed_logins' => true,
+        'security_notify_mfa_changes' => true,
+        'security_notify_password_changed' => true,
         'max_retry_attempts' => self::DEFAULT_MAX_RETRIES,
         'retry_backoff_seconds' => self::DEFAULT_BACKOFF_SECONDS,
     ];
@@ -67,6 +75,10 @@ class NotificationSetting extends Model
             'telegram_notify_recovered' => 'boolean',
             'notify_on_down' => 'boolean',
             'notify_on_recovery' => 'boolean',
+            'security_notify_new_device' => 'boolean',
+            'security_notify_failed_logins' => 'boolean',
+            'security_notify_mfa_changes' => 'boolean',
+            'security_notify_password_changed' => 'boolean',
             'max_retry_attempts' => 'integer',
             'retry_backoff_seconds' => 'integer',
         ];
@@ -91,6 +103,10 @@ class NotificationSetting extends Model
                 'telegram_notify_recovered' => true,
                 'notify_on_down' => true,
                 'notify_on_recovery' => true,
+                'security_notify_new_device' => true,
+                'security_notify_failed_logins' => true,
+                'security_notify_mfa_changes' => true,
+                'security_notify_password_changed' => true,
                 'max_retry_attempts' => self::DEFAULT_MAX_RETRIES,
                 'retry_backoff_seconds' => self::DEFAULT_BACKOFF_SECONDS,
             ],
@@ -141,5 +157,22 @@ class NotificationSetting extends Model
             NotificationLog::EVENT_MONITOR_RECOVERED => $this->notify_on_recovery && $this->telegram_notify_recovered,
             default => false,
         };
+    }
+
+    public function hasActiveEmailChannel(): bool
+    {
+        return $this->email_enabled
+            && is_string($this->email_recipient)
+            && trim($this->email_recipient) !== '';
+    }
+
+    public function hasActiveTelegramChannel(): bool
+    {
+        $botToken = config('services.telegram.bot_token');
+
+        return $this->telegram_enabled
+            && is_string($botToken)
+            && trim($botToken) !== ''
+            && $this->resolvedTelegramChatId() !== null;
     }
 }

@@ -3,6 +3,7 @@ import { apiClient, sanctumClient } from '../lib'
 import type {
   AdminUser,
   AuthMeResponse,
+  LoginAdminOutcome,
   LoginPayload,
   LoginResponse,
   LogoutResponse,
@@ -40,7 +41,7 @@ export async function fetchCurrentUser(signal?: AbortSignal): Promise<AdminUser 
   }
 }
 
-export async function loginAdmin(payload: LoginPayload): Promise<AdminUser> {
+export async function loginAdmin(payload: LoginPayload): Promise<LoginAdminOutcome> {
   await fetchCsrfCookie()
 
   const response = await apiClient.post<LoginResponse>('/auth/login', {
@@ -48,6 +49,17 @@ export async function loginAdmin(payload: LoginPayload): Promise<AdminUser> {
     password: payload.password,
     remember: payload.remember,
   })
+
+  if (
+    response.data?.mfa_required === true &&
+    typeof response.data?.challenge_token === 'string'
+  ) {
+    return {
+      mfaRequired: true,
+      challengeToken: response.data.challenge_token,
+      expiresInSeconds: response.data.expires_in_seconds ?? 300,
+    }
+  }
 
   const user = response.data?.user
   if (!isValidAdminUser(user)) {

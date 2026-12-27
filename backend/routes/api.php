@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AccountSecurityController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardOverviewController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -43,6 +44,12 @@ Route::prefix('auth')->name('api.v1.auth.')->group(function (): void {
     Route::post('/login', [AuthController::class, 'login'])
         ->middleware('throttle:login')
         ->name('login');
+    Route::post('/mfa/verify', [AuthController::class, 'verifyMfa'])
+        ->middleware('throttle:mfa-verify')
+        ->name('mfa.verify');
+    Route::post('/mfa/recovery', [AuthController::class, 'verifyRecoveryCode'])
+        ->middleware('throttle:mfa-verify')
+        ->name('mfa.recovery');
 
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
@@ -204,6 +211,39 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/logs/{log}', [NotificationController::class, 'showLog'])
             ->whereNumber('log')
             ->name('logs.show');
+    });
+
+    Route::prefix('security')->name('api.v1.security.')->group(function (): void {
+        Route::get('/mfa', [AccountSecurityController::class, 'mfaStatus'])->name('mfa.status');
+        Route::post('/mfa/setup', [AccountSecurityController::class, 'startMfaSetup'])->name('mfa.setup');
+        Route::delete('/mfa/setup', [AccountSecurityController::class, 'cancelMfaSetup'])->name('mfa.cancel');
+        Route::post('/mfa/confirm', [AccountSecurityController::class, 'confirmMfaSetup'])
+            ->middleware('throttle:mfa-verify')
+            ->name('mfa.confirm');
+        Route::post('/mfa/recovery-codes/regenerate', [AccountSecurityController::class, 'regenerateRecoveryCodes'])
+            ->middleware('throttle:mfa-verify')
+            ->name('mfa.recovery-codes.regenerate');
+        Route::post('/mfa/disable', [AccountSecurityController::class, 'disableMfa'])
+            ->middleware('throttle:mfa-verify')
+            ->name('mfa.disable');
+
+        Route::get('/sessions', [AccountSecurityController::class, 'sessions'])->name('sessions.index');
+        Route::delete('/sessions/{sessionId}', [AccountSecurityController::class, 'revokeSession'])
+            ->where('sessionId', '[A-Za-z0-9_-]{8,128}')
+            ->name('sessions.destroy');
+        Route::post('/sessions/revoke-others', [AccountSecurityController::class, 'revokeOtherSessions'])
+            ->name('sessions.revoke-others');
+        Route::post('/sessions/revoke-all', [AccountSecurityController::class, 'revokeAllSessions'])
+            ->name('sessions.revoke-all');
+
+        Route::get('/activity', [AccountSecurityController::class, 'activity'])->name('activity.index');
+        Route::put('/password', [AccountSecurityController::class, 'changePassword'])
+            ->middleware('throttle:login')
+            ->name('password.update');
+        Route::get('/notifications', [AccountSecurityController::class, 'securityNotifications'])
+            ->name('notifications.show');
+        Route::put('/notifications', [AccountSecurityController::class, 'updateSecurityNotifications'])
+            ->name('notifications.update');
     });
 
     Route::prefix('reports')->name('api.v1.reports.')->group(function (): void {

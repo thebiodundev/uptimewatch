@@ -1,4 +1,11 @@
 import { Moon, Shield, Sun, User } from 'lucide-react'
+import {
+  ActiveSessionsCard,
+  LoginActivityCard,
+  MfaSecurityCard,
+  PasswordSecurityCard,
+  SecurityNotificationsCard,
+} from '../components/security'
 import { ApiStatusCard, Badge, Card } from '../components/ui'
 import { useAuth, useTheme } from '../hooks'
 import { cn } from '../utils'
@@ -12,7 +19,8 @@ export function SettingsPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-text-primary">Settings</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          Manage administrator workspace preferences, appearance, and API diagnostics.
+          Manage administrator account security, multi-factor authentication, active
+          sessions, appearance, and API diagnostics.
         </p>
       </div>
 
@@ -113,6 +121,19 @@ export function SettingsPage() {
           </div>
         </Card>
       </div>
+
+      {/* Account Security Sections */}
+      <section aria-label="Account security" className="space-y-5">
+        <MfaSecurityCard />
+
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <PasswordSecurityCard />
+          <SecurityNotificationsCard />
+        </div>
+
+        <ActiveSessionsCard />
+        <LoginActivityCard />
+      </section>
 
       <section aria-label="Backend API health">
         <ApiStatusCard />

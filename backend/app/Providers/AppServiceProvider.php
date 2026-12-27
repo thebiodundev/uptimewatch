@@ -97,5 +97,23 @@ class AppServiceProvider extends ServiceProvider
                     ->response($tooManyResponse),
             ];
         });
+
+        RateLimiter::for('mfa-verify', function (Request $request): array {
+            $ip = (string) $request->ip();
+            $challengeHash = hash('sha256', (string) $request->input('challenge_token', ''));
+
+            $tooManyResponse = static fn (Request $req, array $headers) => response()->json([
+                'message' => 'Too many MFA verification attempts. Please wait a minute and try again.',
+            ], 429, $headers);
+
+            return [
+                Limit::perMinute(6)
+                    ->by("mfa-challenge:{$challengeHash}|{$ip}")
+                    ->response($tooManyResponse),
+                Limit::perMinute(20)
+                    ->by("mfa-ip:{$ip}")
+                    ->response($tooManyResponse),
+            ];
+        });
     }
 }

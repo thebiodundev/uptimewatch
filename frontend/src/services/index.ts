@@ -48,6 +48,24 @@ export {
   updateGlobalSlaTarget,
 } from './reportService'
 export {
+  cancelMfaSetup,
+  changeAdminPassword,
+  confirmMfaSetup,
+  disableMfa,
+  fetchActiveSessions,
+  fetchAuthActivity,
+  fetchMfaStatus,
+  fetchSecurityNotifications,
+  regenerateRecoveryCodes,
+  revokeAllSessions,
+  revokeOtherSessions,
+  revokeSession,
+  startMfaSetup,
+  updateSecurityNotifications,
+  verifyMfaChallenge,
+  verifyMfaRecoveryCode,
+} from './securityService'
+export {
   assignMonitorToGroup,
   cancelMaintenanceWindow,
   completeMaintenanceWindow,

@@ -31,6 +31,9 @@ class SecretRedactor
         $sanitized = (string) preg_replace('/uwhb_[a-f0-9]{16,}/i', 'uwhb_[REDACTED]', $sanitized);
         $sanitized = (string) preg_replace('#(/heartbeat/)[A-Za-z0-9_-]{12,}#i', '$1[REDACTED]', $sanitized);
 
+        // Redact TOTP otpauth URIs and MFA secret query params
+        $sanitized = (string) preg_replace('#otpauth://[^\s"\']+#i', 'otpauth://[REDACTED]', $sanitized);
+
         // Redact credential-style URLs or key=value secrets
         $sanitized = (string) preg_replace('/(password|pass|token|secret)\s*[:=]\s*[^\s;,&]+/i', '$1=[REDACTED]', $sanitized);
         $sanitized = (string) preg_replace('#(https?|smtps?)://[^/\s:@]+:[^/\s@]+@#i', '$1://[REDACTED]@', $sanitized);
