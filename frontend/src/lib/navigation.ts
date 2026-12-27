@@ -1,0 +1,119 @@
+import {
+  AlertTriangle,
+  BarChart3,
+  Bell,
+  Globe,
+  History,
+  LayoutDashboard,
+  Settings,
+  type LucideIcon,
+} from 'lucide-react'
+
+export interface DashboardNavItem {
+  path: string
+  label: string
+  pageTitle: string
+  description: string
+  group: 'Monitoring' | 'Workspace'
+  icon: LucideIcon
+}
+
+export interface BreadcrumbItem {
+  label: string
+  to?: string
+}
+
+export const DASHBOARD_NAV_ITEMS: ReadonlyArray<DashboardNavItem> = [
+  {
+    path: '/dashboard',
+    label: 'Overview',
+    pageTitle: 'Overview',
+    description: 'Real-time operational summary of your monitored websites.',
+    group: 'Monitoring',
+    icon: LayoutDashboard,
+  },
+  {
+    path: '/monitors',
+    label: 'Monitors',
+    pageTitle: 'Monitors',
+    description: 'Configure and track HTTP/HTTPS endpoints across your sites.',
+    group: 'Monitoring',
+    icon: Globe,
+  },
+  {
+    path: '/incidents',
+    label: 'Incidents',
+    pageTitle: 'Incidents',
+    description: 'Track downtime events, impact durations, and recovery timelines.',
+    group: 'Monitoring',
+    icon: AlertTriangle,
+  },
+  {
+    path: '/history',
+    label: 'History',
+    pageTitle: 'Monitoring History',
+    description: 'Inspect individual check executions, status codes, and latency logs.',
+    group: 'Monitoring',
+    icon: History,
+  },
+  {
+    path: '/reports',
+    label: 'Reports',
+    pageTitle: 'Reports',
+    description: 'Generate availability summaries and SLA uptime breakdowns.',
+    group: 'Workspace',
+    icon: BarChart3,
+  },
+  {
+    path: '/notifications',
+    label: 'Notifications',
+    pageTitle: 'Notifications',
+    description: 'Manage email and Telegram downtime alerting channels.',
+    group: 'Workspace',
+    icon: Bell,
+  },
+  {
+    path: '/settings',
+    label: 'Settings',
+    pageTitle: 'Settings',
+    description: 'Manage administrator preferences, appearance, and system health.',
+    group: 'Workspace',
+    icon: Settings,
+  },
+]
+
+export function getNavigationMeta(pathname: string): {
+  title: string
+  breadcrumbs: BreadcrumbItem[]
+  item: DashboardNavItem | null
+} {
+  const matched =
+    DASHBOARD_NAV_ITEMS.find(
+      (item) => pathname === item.path || pathname.startsWith(`${item.path}/`),
+    ) ?? null
+
+  if (!matched) {
+    return {
+      title: 'Dashboard',
+      breadcrumbs: [{ label: 'UptimeWatch', to: '/dashboard' }],
+      item: null,
+    }
+  }
+
+  if (matched.path === '/dashboard') {
+    return {
+      title: matched.pageTitle,
+      breadcrumbs: [{ label: 'UptimeWatch' }, { label: matched.pageTitle }],
+      item: matched,
+    }
+  }
+
+  return {
+    title: matched.pageTitle,
+    breadcrumbs: [
+      { label: 'UptimeWatch', to: '/dashboard' },
+      { label: matched.pageTitle },
+    ],
+    item: matched,
+  }
+}

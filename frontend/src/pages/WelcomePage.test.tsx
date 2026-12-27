@@ -3,11 +3,12 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AuthProvider, ThemeProvider } from '../components/layout'
+import { AppShell, AuthProvider, ThemeProvider } from '../components/layout'
 import { THEME_STORAGE_KEY, createQueryClient } from '../lib'
 import { AppRoutes } from '../routes'
 import * as authService from '../services/authService'
 import * as healthService from '../services/healthService'
+import { WelcomePage } from './WelcomePage'
 
 const mockAdmin = {
   id: 1,
@@ -32,7 +33,25 @@ function mockMatchMedia(prefersDark: boolean) {
   })
 }
 
-function renderApp(initialEntries: string[] = ['/']) {
+function renderWelcomePage() {
+  const testQueryClient = createQueryClient()
+
+  return render(
+    <QueryClientProvider client={testQueryClient}>
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter>
+            <AppShell>
+              <WelcomePage />
+            </AppShell>
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    </QueryClientProvider>,
+  )
+}
+
+function renderRoutes(initialEntries: string[]) {
   const testQueryClient = createQueryClient()
 
   return render(
@@ -76,7 +95,7 @@ describe('WelcomePage', () => {
         }),
     )
 
-    renderApp()
+    renderWelcomePage()
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'UptimeWatch' }),
@@ -109,7 +128,7 @@ describe('WelcomePage', () => {
         version: '1.0.0',
       })
 
-    renderApp()
+    renderWelcomePage()
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(/backend api is unavailable/i)
@@ -131,7 +150,7 @@ describe('WelcomePage', () => {
       version: '1.0.0',
     })
 
-    const { unmount } = renderApp()
+    const { unmount } = renderWelcomePage()
 
     await screen.findByRole('heading', { level: 1, name: 'UptimeWatch' })
     expect(document.documentElement.dataset.theme).toBe('light')
@@ -146,7 +165,7 @@ describe('WelcomePage', () => {
 
     unmount()
 
-    renderApp()
+    renderWelcomePage()
     await screen.findByRole('heading', { level: 1, name: 'UptimeWatch' })
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(
@@ -155,7 +174,7 @@ describe('WelcomePage', () => {
   })
 
   it('renders a 404 page for unknown routes', async () => {
-    renderApp(['/unknown-route'])
+    renderRoutes(['/unknown-route'])
 
     expect(
       await screen.findByRole('heading', { level: 1, name: /page not found/i }),

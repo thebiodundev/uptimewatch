@@ -1,8 +1,13 @@
 import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router'
 import { Card } from '../components/ui'
+import { useAuth } from '../hooks'
 
 export function NotFoundPage() {
+  const { isAuthenticated } = useAuth()
+  const targetPath = isAuthenticated ? '/dashboard' : '/login'
+  const targetLabel = isAuthenticated ? 'Back to dashboard' : 'Back to sign in'
+
   return (
     <div className="flex flex-1 items-center justify-center">
       <Card className="w-full max-w-md text-center">
@@ -17,11 +22,11 @@ export function NotFoundPage() {
         </p>
         <div className="mt-6">
           <Link
-            to="/"
+            to={targetPath}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 text-sm font-medium text-text-primary shadow-surface-sm transition-colors hover:bg-surface-hover"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Back to home</span>
+            <span>{targetLabel}</span>
           </Link>
         </div>
       </Card>

@@ -131,7 +131,7 @@ describe('Administrator authentication flow', () => {
     expect(loginSpy).not.toHaveBeenCalled()
   })
 
-  it('shows loading state while submitting and redirects to home on success', async () => {
+  it('shows loading state while submitting and redirects to dashboard on success', async () => {
     const user = userEvent.setup()
     vi.spyOn(authService, 'fetchCurrentUser').mockResolvedValue(null)
 
@@ -163,9 +163,11 @@ describe('Administrator authentication flow', () => {
     resolveLogin(mockAdmin)
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'UptimeWatch' }),
+      await screen.findByRole('heading', { level: 1, name: 'Overview' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /sign out/i })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /administrator profile menu/i }),
+    ).toBeInTheDocument()
   })
 
   it('shows error feedback for incorrect credentials and server validation errors', async () => {
@@ -203,10 +205,10 @@ describe('Administrator authentication flow', () => {
     ).toBeInTheDocument()
   })
 
-  it('redirects unauthenticated users from protected routes to login', async () => {
+  it('redirects unauthenticated users from protected dashboard routes to login', async () => {
     vi.spyOn(authService, 'fetchCurrentUser').mockResolvedValue(null)
 
-    renderWithRouter(['/'])
+    renderWithRouter(['/dashboard'])
 
     expect(
       await screen.findByRole('heading', { level: 1, name: /sign in to uptimewatch/i }),
@@ -221,29 +223,30 @@ describe('Administrator authentication flow', () => {
     const { unmount } = renderWithRouter(['/login'])
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'UptimeWatch' }),
+      await screen.findByRole('heading', { level: 1, name: 'Overview' }),
     ).toBeInTheDocument()
     expect(fetchUserSpy).toHaveBeenCalledTimes(1)
 
     unmount()
 
-    renderWithRouter(['/'])
+    renderWithRouter(['/dashboard'])
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'UptimeWatch' }),
+      await screen.findByRole('heading', { level: 1, name: 'Overview' }),
     ).toBeInTheDocument()
     expect(fetchUserSpy).toHaveBeenCalledTimes(2)
   })
 
-  it('logs out the administrator and redirects to login', async () => {
+  it('logs out the administrator from the profile menu and redirects to login', async () => {
     const user = userEvent.setup()
     vi.spyOn(authService, 'fetchCurrentUser').mockResolvedValue(mockAdmin)
     const logoutSpy = vi.spyOn(authService, 'logoutAdmin').mockResolvedValue(undefined)
 
-    renderWithRouter(['/'])
+    renderWithRouter(['/dashboard'])
 
-    await screen.findByRole('heading', { level: 1, name: 'UptimeWatch' })
+    await screen.findByRole('heading', { level: 1, name: 'Overview' })
 
-    await user.click(screen.getByRole('button', { name: /sign out/i }))
+    await user.click(screen.getByRole('button', { name: /administrator profile menu/i }))
+    await user.click(screen.getByRole('menuitem', { name: /sign out/i }))
 
     await waitFor(() => {
       expect(logoutSpy).toHaveBeenCalledTimes(1)
@@ -262,10 +265,10 @@ describe('Administrator authentication flow', () => {
         throw createAxiosHttpError(401, { message: 'Unauthenticated.' })
       })
 
-    renderWithRouter(['/'])
+    renderWithRouter(['/dashboard'])
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'UptimeWatch' }),
+      await screen.findByRole('heading', { level: 1, name: 'Overview' }),
     ).toBeInTheDocument()
 
     await apiClient.get('/protected-check').catch(() => undefined)

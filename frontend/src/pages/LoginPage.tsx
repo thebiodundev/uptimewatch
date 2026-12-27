@@ -24,7 +24,7 @@ function resolvePostLoginPath(state: unknown): string {
   ) {
     return fromPath
   }
-  return '/'
+  return '/dashboard'
 }
 
 export function LoginPage() {

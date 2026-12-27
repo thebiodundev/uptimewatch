@@ -24,7 +24,7 @@ export function GuestRoute() {
       !fromPath.startsWith('//') &&
       fromPath !== '/login'
         ? fromPath
-        : '/'
+        : '/dashboard'
 
     return <Navigate to={destination} replace />
   }

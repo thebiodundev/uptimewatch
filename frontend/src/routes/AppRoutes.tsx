@@ -1,23 +1,52 @@
-import { Route, Routes } from 'react-router'
-import { AppShell } from '../components/layout'
-import { LoginPage, NotFoundPage, WelcomePage } from '../pages'
+import { Navigate, Outlet, Route, Routes } from 'react-router'
+import { AppShell, DashboardLayout } from '../components/layout'
+import {
+  DashboardOverviewPage,
+  HistoryPage,
+  IncidentsPage,
+  LoginPage,
+  MonitorsPage,
+  NotFoundPage,
+  NotificationsPage,
+  ReportsPage,
+  SettingsPage,
+} from '../pages'
 import { GuestRoute } from './GuestRoute'
 import { ProtectedRoute } from './ProtectedRoute'
 
-export function AppRoutes() {
+function PublicShellOutlet() {
   return (
     <AppShell>
-      <Routes>
+      <Outlet />
+    </AppShell>
+  )
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<PublicShellOutlet />}>
         <Route element={<GuestRoute />}>
           <Route path="/login" element={<LoginPage />} />
         </Route>
+      </Route>
 
-        <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<WelcomePage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<DashboardLayout />}>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<DashboardOverviewPage />} />
+          <Route path="/monitors" element={<MonitorsPage />} />
+          <Route path="/incidents" element={<IncidentsPage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
         </Route>
+      </Route>
 
+      <Route element={<PublicShellOutlet />}>
         <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-    </AppShell>
+      </Route>
+    </Routes>
   )
 }

@@ -1,0 +1,308 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthProvider, ThemeProvider } from '../components/layout'
+import { THEME_STORAGE_KEY, createQueryClient } from '../lib'
+import { AppRoutes } from '../routes'
+import * as authService from '../services/authService'
+import * as healthService from '../services/healthService'
+import * as monitoringService from '../services/monitoringService'
+import type { AdminUser, DashboardOverviewResult } from '../types'
+
+const mockAdmin: AdminUser = {
+  id: 1,
+  name: 'Alex Admin',
+  email: 'admin@example.com',
+  created_at: '2026-12-27T09:00:00.000000Z',
+}
+
+function mockMatchMedia(prefersDark = false) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-color-scheme: dark)' ? prefersDark : false,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  })
+}
+
+function renderDashboard(initialEntries: string[] = ['/dashboard']) {
+  const testQueryClient = createQueryClient()
+
+  return render(
+    <QueryClientProvider client={testQueryClient}>
+      <ThemeProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={initialEntries}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    </QueryClientProvider>,
+  )
+}
+
+describe('Stage 3 Dashboard UI', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    delete document.documentElement.dataset.theme
+    document.documentElement.classList.remove('dark')
+    mockMatchMedia(false)
+    vi.spyOn(authService, 'fetchCurrentUser').mockResolvedValue(mockAdmin)
+    vi.spyOn(healthService, 'fetchHealthStatus').mockResolvedValue({
+      status: 'ok',
+      application: 'UptimeWatch',
+      version: '1.0.0',
+    })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('renders Overview summary cards, charts, monitor table, incidents, activity, and onboarding without fake metrics', async () => {
+    renderDashboard(['/dashboard'])
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Overview' }),
+    ).toBeInTheDocument()
+
+    const summarySection = screen.getByLabelText('Monitoring summary')
+    expect(within(summarySection).getByText('Total Monitors')).toBeInTheDocument()
+    expect(within(summarySection).getByText('Operational')).toBeInTheDocument()
+    expect(within(summarySection).getByText('Down')).toBeInTheDocument()
+    expect(within(summarySection).getByText('Overall Uptime')).toBeInTheDocument()
+    expect(await within(summarySection).findByText('—')).toBeInTheDocument()
+
+    expect(screen.getByRole('heading', { name: 'Uptime History' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Response Time' })).toBeInTheDocument()
+    expect(screen.getByText('No uptime history yet')).toBeInTheDocument()
+    expect(screen.getByText('No response time data yet')).toBeInTheDocument()
+
+    expect(screen.getByText('No websites monitored yet')).toBeInTheDocument()
+    expect(screen.getByText('No incidents recorded')).toBeInTheDocument()
+    expect(screen.getByText('No monitoring activity yet')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('link', { name: /add your first monitor/i }).length,
+    ).toBeGreaterThanOrEqual(1)
+  })
+
+  it('switches performance time range filters and queries the monitoring service', async () => {
+    const user = userEvent.setup()
+    const overviewSpy = vi
+      .spyOn(monitoringService, 'fetchDashboardOverview')
+      .mockImplementation(async (range) => ({
+        endpointStatus: 'unavailable',
+        data: monitoringService.createEmptyDashboardOverview(range),
+      }))
+
+    renderDashboard(['/dashboard'])
+
+    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+    expect(overviewSpy).toHaveBeenCalledWith('24h', expect.anything())
+
+    await user.click(screen.getByRole('button', { name: /7 days/i }))
+    await waitFor(() => {
+      expect(overviewSpy).toHaveBeenCalledWith('7d', expect.anything())
+    })
+
+    await user.click(screen.getByRole('button', { name: /30 days/i }))
+    await waitFor(() => {
+      expect(overviewSpy).toHaveBeenCalledWith('30d', expect.anything())
+    })
+
+    await user.click(screen.getByRole('button', { name: /90 days/i }))
+    await waitFor(() => {
+      expect(overviewSpy).toHaveBeenCalledWith('90d', expect.anything())
+    })
+  })
+
+  it('displays loading skeletons and error states with retry when the overview service fails', async () => {
+    const user = userEvent.setup()
+    let rejectFirst!: (reason?: unknown) => void
+    const overviewSpy = vi
+      .spyOn(monitoringService, 'fetchDashboardOverview')
+      .mockImplementationOnce(
+        () =>
+          new Promise<DashboardOverviewResult>((_resolve, reject) => {
+            rejectFirst = reject
+          }),
+      )
+      .mockResolvedValueOnce({
+        endpointStatus: 'unavailable',
+        data: monitoringService.createEmptyDashboardOverview('24h'),
+      })
+
+    renderDashboard(['/dashboard'])
+
+    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+
+    rejectFirst(new Error('Monitoring backend temporarily offline'))
+
+    const alerts = await screen.findAllByRole('alert')
+    expect(alerts.length).toBeGreaterThan(0)
+    expect(alerts[0]).toHaveTextContent(/monitoring backend temporarily offline/i)
+
+    const retryButtons = screen.getAllByRole('button', { name: /retry/i })
+    await user.click(retryButtons[0])
+
+    await waitFor(() => {
+      expect(overviewSpy).toHaveBeenCalledTimes(2)
+    })
+    expect(await screen.findByText('No websites monitored yet')).toBeInTheDocument()
+  })
+
+  it('renders real monitor rows, incidents, and activity when backend returns data', async () => {
+    vi.spyOn(monitoringService, 'fetchDashboardOverview').mockResolvedValue({
+      endpointStatus: 'connected',
+      data: {
+        range: '24h',
+        summary: {
+          totalMonitors: 2,
+          operational: 1,
+          down: 1,
+          overallUptimePercent: 99.5,
+        },
+        uptimeHistory: [],
+        responseTimeHistory: [],
+        monitors: [
+          {
+            id: 1,
+            name: 'Primary Site',
+            url: 'https://example.com',
+            status: 'operational',
+            responseTimeMs: 142,
+            lastCheckedAt: '1 minute ago',
+            uptimePercent: 100,
+          },
+          {
+            id: 2,
+            name: 'API Gateway',
+            url: 'https://api.example.com',
+            status: 'down',
+            responseTimeMs: null,
+            lastCheckedAt: '1 minute ago',
+            uptimePercent: 99.0,
+          },
+        ],
+        recentIncidents: [
+          {
+            id: 10,
+            monitorName: 'API Gateway',
+            status: 'ongoing',
+            summary: 'HTTP 503 Service Unavailable',
+            startedAt: '2m ago',
+            resolvedAt: null,
+          },
+        ],
+        recentActivity: [
+          {
+            id: 20,
+            type: 'incident',
+            title: 'Incident opened for API Gateway',
+            description: 'Consecutive health checks returned HTTP 503.',
+            occurredAt: '2m ago',
+          },
+        ],
+      },
+    })
+
+    renderDashboard(['/dashboard'])
+
+    expect(await screen.findByText('99.50%')).toBeInTheDocument()
+    expect(screen.getByText('Primary Site')).toBeInTheDocument()
+    expect(screen.getByText('https://example.com')).toBeInTheDocument()
+    expect(screen.getByText('142 ms')).toBeInTheDocument()
+    expect(screen.getByText('HTTP 503 Service Unavailable')).toBeInTheDocument()
+    expect(screen.getByText('Incident opened for API Gateway')).toBeInTheDocument()
+  })
+
+  it('navigates across all 7 sidebar sections, collapses sidebar, and supports mobile drawer', async () => {
+    const user = userEvent.setup()
+    renderDashboard(['/dashboard'])
+
+    await screen.findByRole('heading', { level: 1, name: 'Overview' })
+
+    const sidebar = screen.getByLabelText('Primary navigation')
+    await user.click(within(sidebar).getByRole('link', { name: 'Monitors' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Monitors' }),
+    ).toBeInTheDocument()
+
+    await user.click(within(sidebar).getByRole('link', { name: 'Incidents' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Incidents' }),
+    ).toBeInTheDocument()
+
+    await user.click(within(sidebar).getByRole('link', { name: 'History' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Monitoring History' }),
+    ).toBeInTheDocument()
+
+    await user.click(within(sidebar).getByRole('link', { name: 'Reports' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Reports' }),
+    ).toBeInTheDocument()
+
+    await user.click(within(sidebar).getByRole('link', { name: 'Notifications' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Notifications' }),
+    ).toBeInTheDocument()
+
+    await user.click(within(sidebar).getByRole('link', { name: 'Settings' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Settings' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('admin@example.com')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /collapse sidebar/i }))
+    expect(screen.getByRole('button', { name: /expand sidebar/i })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /open navigation menu/i }))
+    const dialog = screen.getByRole('dialog', { name: /mobile navigation menu/i })
+    await user.click(within(dialog).getByRole('link', { name: 'Overview' }))
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Overview' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: /mobile navigation menu/i })).toBeNull()
+  })
+
+  it('protects every dashboard route when unauthenticated and preserves theme selection', async () => {
+    const user = userEvent.setup()
+
+    const { unmount } = renderDashboard(['/settings'])
+    await screen.findByRole('heading', { level: 1, name: 'Settings' })
+
+    await user.click(screen.getByRole('button', { name: /switch to dark mode/i }))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+    unmount()
+
+    vi.spyOn(authService, 'fetchCurrentUser').mockResolvedValue(null)
+
+    for (const protectedPath of [
+      '/dashboard',
+      '/monitors',
+      '/incidents',
+      '/history',
+      '/reports',
+      '/notifications',
+      '/settings',
+    ]) {
+      const rendered = renderDashboard([protectedPath])
+      expect(
+        await screen.findByRole('heading', { level: 1, name: /sign in to uptimewatch/i }),
+      ).toBeInTheDocument()
+      rendered.unmount()
+    }
+  })
+})
