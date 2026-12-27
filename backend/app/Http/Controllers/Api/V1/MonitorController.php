@@ -9,6 +9,7 @@ use App\Http\Resources\MonitorResource;
 use App\Jobs\CheckMonitorJob;
 use App\Models\Monitor;
 use App\Services\Reports\ReportCacheVersion;
+use App\Services\StatusPages\StatusPageCacheVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +72,7 @@ class MonitorController extends Controller
 
         $monitor = Monitor::query()->create($attributes);
         ReportCacheVersion::bump();
+        StatusPageCacheVersion::bump();
 
         return response()->json([
             'message' => 'Monitor created successfully.',
@@ -89,6 +91,7 @@ class MonitorController extends Controller
     {
         $monitor->update($request->monitorAttributes());
         ReportCacheVersion::bump();
+        StatusPageCacheVersion::bump();
 
         return response()->json([
             'message' => 'Monitor updated successfully.',
@@ -104,6 +107,7 @@ class MonitorController extends Controller
         ]);
         $monitor->delete();
         ReportCacheVersion::bump();
+        StatusPageCacheVersion::bump();
 
         return response()->json([
             'message' => 'Monitor deleted successfully.',
@@ -118,6 +122,7 @@ class MonitorController extends Controller
             'check_dispatched_at' => null,
         ]);
         ReportCacheVersion::bump();
+        StatusPageCacheVersion::bump();
 
         return response()->json([
             'message' => 'Monitor paused successfully.',
@@ -133,6 +138,7 @@ class MonitorController extends Controller
             'check_dispatched_at' => null,
         ]);
         ReportCacheVersion::bump();
+        StatusPageCacheVersion::bump();
 
         return response()->json([
             'message' => 'Monitor resumed successfully.',

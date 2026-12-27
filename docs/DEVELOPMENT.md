@@ -235,7 +235,25 @@ REPORT_MAX_CSV_ROWS=100000
 
 ---
 
-## 9. Testing, Linting & Formatting
+## 9. Public Status Pages Setup & Usage (Stage 8)
+
+### Optional Status Page Environment Variables (`backend/.env`)
+```env
+STATUS_PAGE_DEGRADED_THRESHOLD_MS=2000
+STATUS_PAGE_CACHE_TTL_SECONDS=30
+STATUS_PAGE_PUBLIC_RATE_LIMIT=60
+```
+
+### Creating & Publishing a Status Page
+1. Open **Status Pages** (`/status-pages`) in the administrator dashboard and click **Create Status Page**.
+2. Open **Manage** (`/status-pages/:id`) to add **Service Groups**, assign existing monitors (and optionally set customer-facing display names), and configure **Branding & Settings** (organization name, colors, SEO metadata, and PNG/JPEG/WebP logo).
+3. Click **Preview** (`/status-pages/:id/preview`) to inspect the rendered page while it remains unpublished (the public URL `/status/<slug>` returns `404` until published).
+4. Click **Publish Page** to make `/status/<slug>` accessible without authentication.
+5. Use the **Public Incidents** and **Maintenance** tabs to publish customer-safe incident updates, resolutions, and timezone-aware scheduled maintenance windows (stored in UTC and formatted in the selected display timezone).
+
+---
+
+## 10. Testing, Linting & Formatting
 
 ### Frontend
 ```bash

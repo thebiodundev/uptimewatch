@@ -8,12 +8,17 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'monitor_id',
     'title',
     'description',
     'status',
+    'is_public',
+    'public_title',
+    'public_description',
+    'public_resolution_message',
     'started_at',
     'resolved_at',
 ])]
@@ -32,6 +37,7 @@ class Incident extends Model
     protected function casts(): array
     {
         return [
+            'is_public' => 'boolean',
             'started_at' => 'datetime',
             'resolved_at' => 'datetime',
         ];
@@ -43,6 +49,25 @@ class Incident extends Model
     public function monitor(): BelongsTo
     {
         return $this->belongsTo(Monitor::class);
+    }
+
+    /**
+     * @return HasMany<IncidentUpdate, $this>
+     */
+    public function updates(): HasMany
+    {
+        return $this->hasMany(IncidentUpdate::class)->orderBy('created_at')->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<IncidentUpdate, $this>
+     */
+    public function publicUpdates(): HasMany
+    {
+        return $this->hasMany(IncidentUpdate::class)
+            ->where('is_public', true)
+            ->orderBy('created_at')
+            ->orderBy('id');
     }
 
     /**

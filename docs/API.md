@@ -60,6 +60,36 @@ Errors under `/api/v1/*` always return JSON with a `message` field:
 
 ---
 
+## Public Status Page Endpoints (Unauthenticated, Read-Only)
+
+All public endpoints are rate-limited (`throttle:public-status`, default `60/min` per IP), require `is_published = true` and `is_public = true` (returning `404` otherwise), strip HTML tags to prevent stored XSS, and never expose private monitor URLs, internal exception messages, SMTP/Telegram credentials, or hidden/unassigned services.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/v1/public/status-pages/{slug}` | Page branding, aggregated overall status, visible service groups & services, active public incidents, active/upcoming maintenance, last updated timestamp |
+| `GET` | `/api/v1/public/status-pages/{slug}/history?days=7\|30` | Check-based daily uptime bars and per-service availability (`null` when 0 checks exist) |
+| `GET` | `/api/v1/public/status-pages/{slug}/incidents?page=1&per_page=10` | Paginated public incidents (`is_public = true`) for assigned visible monitors with public updates & resolution messages |
+| `GET` | `/api/v1/public/status-pages/{slug}/maintenance` | Public in-progress, upcoming, and completed maintenance windows with timezone-formatted times |
+| `GET` | `/api/v1/public/status-pages/{slug}/logo` | Binary image response (`PNG`/`JPEG`/`WebP` only, `X-Content-Type-Options: nosniff`) for published public page logo |
+
+---
+
+## Administrator Status Page Endpoints (`auth:sanctum`)
+
+- `GET /api/v1/status-pages`, `POST /api/v1/status-pages`, `GET /api/v1/status-pages/{statusPage}`, `PUT /api/v1/status-pages/{statusPage}`, `DELETE /api/v1/status-pages/{statusPage}`
+- `PATCH /api/v1/status-pages/{statusPage}/publish` & `PATCH /api/v1/status-pages/{statusPage}/unpublish`
+- `POST /api/v1/status-pages/{statusPage}/logo`, `DELETE /api/v1/status-pages/{statusPage}/logo`, `GET /api/v1/status-pages/{statusPage}/logo`
+- `GET /api/v1/status-pages/{statusPage}/preview?days=7|30` — Preview unpublished status pages without making them publicly accessible
+- `POST /api/v1/status-pages/{statusPage}/groups`, `PUT /api/v1/status-pages/{statusPage}/groups/{group}`, `DELETE /api/v1/status-pages/{statusPage}/groups/{group}`
+- `POST /api/v1/status-pages/{statusPage}/groups/{group}/services`, `PUT /api/v1/status-pages/{statusPage}/services/{service}`, `DELETE /api/v1/status-pages/{statusPage}/services/{service}`
+- `GET/POST /api/v1/status-pages/{statusPage}/maintenance`, `PUT/DELETE /api/v1/status-pages/{statusPage}/maintenance/{maintenance}`, `PATCH .../complete`, `PATCH .../cancel`
+- `POST /api/v1/incidents` — Create a manual/public incident announcement
+- `PUT /api/v1/incidents/{incident}/public` — Toggle `is_public` and manage `public_title`, `public_description`, and `public_resolution_message`
+- `POST /api/v1/incidents/{incident}/updates` — Post an incident timeline update (`investigating`, `identified`, `monitoring`, `update`, `resolved`)
+- `PATCH /api/v1/incidents/{incident}/resolve` — Resolve an incident with an optional `public_resolution_message`
+
+---
+
 ## Reports & Analytics Endpoints (`auth:sanctum`)
 
 All reporting endpoints require Sanctum administrator authentication, store and query timestamps in UTC, convert display labels to the configured `REPORT_TIMEZONE` (`UTC` by default), and accept standard filter parameters:

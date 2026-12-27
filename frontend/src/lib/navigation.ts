@@ -5,6 +5,7 @@ import {
   Globe,
   History,
   LayoutDashboard,
+  Radio,
   Settings,
   type LucideIcon,
 } from 'lucide-react'
@@ -63,6 +64,14 @@ export const DASHBOARD_NAV_ITEMS: ReadonlyArray<DashboardNavItem> = [
     description: 'Generate availability summaries and SLA uptime breakdowns.',
     group: 'Workspace',
     icon: BarChart3,
+  },
+  {
+    path: '/status-pages',
+    label: 'Status Pages',
+    pageTitle: 'Status Pages',
+    description: 'Publish shareable public status pages, incidents, and maintenance.',
+    group: 'Workspace',
+    icon: Radio,
   },
   {
     path: '/notifications',
@@ -129,6 +138,19 @@ export function getNavigationMeta(pathname: string): {
         { label: 'UptimeWatch', to: '/dashboard' },
         { label: 'Reports', to: '/reports' },
         { label: `Monitor #${monitorId}` },
+      ],
+      item: matched,
+    }
+  }
+
+  if (pathname.startsWith('/status-pages/')) {
+    const pageId = pathname.replace('/status-pages/', '')
+    return {
+      title: `Status Page #${pageId}`,
+      breadcrumbs: [
+        { label: 'UptimeWatch', to: '/dashboard' },
+        { label: 'Status Pages', to: '/status-pages' },
+        { label: `#${pageId}` },
       ],
       item: matched,
     }

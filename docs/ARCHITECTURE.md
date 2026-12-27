@@ -1,6 +1,6 @@
 # UptimeWatch Architecture
 
-This document describes the architecture of **UptimeWatch** through **Stage 7** (Foundation, Single-Admin Authentication, Dashboard UI, Website Management, Automated Monitoring Engine, Email & Telegram Notifications, and Reports & Analytics).
+This document describes the architecture of **UptimeWatch** through **Stage 8** (Foundation, Single-Admin Authentication, Dashboard UI, Website Management, Automated Monitoring Engine, Email & Telegram Notifications, Reports & Analytics, and Public Status Pages).
 
 ## High-Level Topology
 
@@ -127,3 +127,28 @@ Laravel Scheduler (every minute: uptimewatch:dispatch-checks)
 ### Reporting Indexes & Caching Strategy
 - Composite indexes added in `2026_12_27_130000_add_sla_target_and_reporting_indexes`: `(monitor_id, checked_at, status)`, `(monitor_id, checked_at, response_time_ms)` on `monitor_checks`, and `(monitor_id, started_at, resolved_at)` on `incidents`.
 - Aggregate report payloads are cached for `REPORT_CACHE_TTL_SECONDS` (`60s`) keyed by a monotonic `ReportCacheVersion` bumped immediately whenever a check commits, a monitor mutates, or the global SLA target changes. Caching is automatically bypassed whenever any monitor in scope has an active open incident so ongoing downtime stays live to the second.
+
+---
+
+## Public Status Pages Architecture (Stage 8)
+
+### Database Relationships
+- **`status_pages`** has many **`status_page_groups`**, many **`status_page_services`**, and many **`maintenance_windows`**.
+- **`status_page_groups`** organizes **`status_page_services`** in explicit `display_order`; each service links one **`monitor`** (`unique(status_page_id, monitor_id)`) with optional public `display_name`, `description`, and `is_visible` flag.
+- **`incidents`** is extended with `is_public`, `public_title`, `public_description`, and `public_resolution_message`, and has many **`incident_updates`** (`status`, `message`, `is_public`).
+- **`maintenance_windows`** stores `scheduled_start_at` and `scheduled_end_at` in **UTC** alongside the administrator's display `timezone`, linked to affected services via `maintenance_window_service`.
+
+### Deterministic Status Aggregation Rules (`StatusAggregationService`)
+- **Service level:**
+  1. Active public maintenance window covering the service → `maintenance`
+  2. Paused monitor (`is_active = false`) → `paused` (never classified as failing)
+  3. Unchecked or unknown monitor (`last_checked_at = null` or `current_status = unknown`) → `no_data` (never classified as operational)
+  4. Failing monitor (`current_status = down`) → `major_outage`
+  5. Healthy monitor with `last_response_time_ms > STATUS_PAGE_DEGRADED_THRESHOLD_MS` (default `2000ms`) → `degraded_performance`
+  6. Healthy monitor within threshold → `operational`
+- **Page overall level:** Paused monitors are excluded from failure counts. All evaluated services down → `major_outage`; subset down → `partial_outage`; active maintenance with no outages → `maintenance`; zero evaluated services → `no_data`; any degraded service → `degraded_performance`; otherwise → `operational`.
+
+### Privacy, Sanitization & Caching
+- Public DTOs built by `PublicStatusPageService` strictly omit `monitor.url`, `monitor.last_error`, internal `incident.description`, SMTP/Telegram config, and hidden/unassigned services.
+- `PublicTextSanitizer` strips HTML tags and control characters from all public text fields to eliminate stored XSS; logo uploads accept raster `PNG/JPEG/WebP` only (`32×32`–`2048×2048`, max 2 MB, blocking SVG/executables) and are served with `X-Content-Type-Options: nosniff` only while the status page is published and public.
+- Public responses are cached for `STATUS_PAGE_CACHE_TTL_SECONDS` (`30s`) under monotonic `StatusPageCacheVersion`, bumped automatically on monitor check commits, monitor mutations, and any status page/group/service/incident/maintenance edit.

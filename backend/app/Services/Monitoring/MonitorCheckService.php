@@ -8,6 +8,7 @@ use App\Models\MonitorCheck;
 use App\Services\Notifications\NotificationDispatcherService;
 use App\Services\Notifications\SecretRedactor;
 use App\Services\Reports\ReportCacheVersion;
+use App\Services\StatusPages\StatusPageCacheVersion;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -163,6 +164,7 @@ class MonitorCheckService
             }
 
             ReportCacheVersion::bump();
+            StatusPageCacheVersion::bump();
 
             // Dispatch notifications AFTER transaction commit, completely isolated from monitoring success
             $this->dispatchNotificationsSafely(

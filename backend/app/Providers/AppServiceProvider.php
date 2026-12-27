@@ -69,5 +69,15 @@ class AppServiceProvider extends ServiceProvider
                     'message' => 'Too many test notification requests. Please wait a minute before trying again.',
                 ], 429, $headers));
         });
+
+        RateLimiter::for('public-status', function (Request $request): Limit {
+            $perMinute = max(10, (int) config('status_pages.public_rate_limit_per_minute', 60));
+
+            return Limit::perMinute($perMinute)
+                ->by("public-status:{$request->ip()}")
+                ->response(static fn (Request $req, array $headers) => response()->json([
+                    'message' => 'Too many status requests. Please slow down and try again shortly.',
+                ], 429, $headers));
+        });
     }
 }

@@ -2,9 +2,9 @@
 
 **Know when your website goes down.**
 
-UptimeWatch is a self-hosted website uptime monitoring application designed for a single administrator. It monitors registered websites on configurable intervals with SSRF/DNS-rebinding protection, tracks uptime and response times, detects outages and recoveries via an incident state machine, delivers queued Email (SMTP) and Telegram Bot notifications, and generates real-data availability reports, SLA tracking, and downloadable PDF/CSV exports.
+UptimeWatch is a self-hosted website uptime monitoring application designed for a single administrator. It monitors registered websites on configurable intervals with SSRF/DNS-rebinding protection, tracks uptime and response times, detects outages and recoveries via an incident state machine, delivers queued Email (SMTP) and Telegram Bot notifications, generates real-data availability reports and PDF/CSV exports, and publishes branded public status pages.
 
-> **Current stage:** Stage 7 — Reports & Analytics (completed Stages 1–7: Foundation, Single-Admin Sanctum Auth, Dashboard UI, Website Management, Automated Monitoring Engine, Queued Email & Telegram Notifications, and Reports, SLA Tracking & PDF/CSV Exports).
+> **Current stage:** Stage 8 — Public Status Pages (completed Stages 1–8: Foundation, Single-Admin Sanctum Auth, Dashboard UI, Website Management, Automated Monitoring Engine, Queued Email & Telegram Notifications, Reports & Analytics, and Public Status Pages).
 
 ## Technology Stack
 

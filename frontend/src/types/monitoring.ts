@@ -131,6 +131,17 @@ export interface IncidentRecord {
   title: string
   description: string | null
   status: 'open' | 'resolved'
+  is_public?: boolean
+  public_title?: string | null
+  public_description?: string | null
+  public_resolution_message?: string | null
+  updates?: Array<{
+    id: number
+    status: string
+    message: string
+    is_public: boolean
+    created_at: string | null
+  }>
   started_at: string
   resolved_at: string | null
   duration_seconds: number

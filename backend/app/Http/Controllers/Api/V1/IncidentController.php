@@ -3,10 +3,17 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\StoreIncidentUpdateRequest;
+use App\Http\Requests\Api\V1\StorePublicIncidentRequest;
+use App\Http\Requests\Api\V1\UpdateIncidentPublicRequest;
 use App\Http\Resources\IncidentResource;
 use App\Http\Resources\MonitorCheckResource;
 use App\Models\Incident;
+use App\Models\IncidentUpdate;
 use App\Models\MonitorCheck;
+use App\Services\Reports\ReportCacheVersion;
+use App\Services\StatusPages\PublicTextSanitizer;
+use App\Services\StatusPages\StatusPageCacheVersion;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,7 +32,7 @@ class IncidentController extends Controller
 
         $query = Incident::query()
             ->whereHas('monitor')
-            ->with('monitor')
+            ->with(['monitor', 'updates'])
             ->latest('started_at')
             ->latest('id');
 
@@ -87,7 +94,7 @@ class IncidentController extends Controller
 
     public function show(Incident $incident): JsonResponse
     {
-        $incident->load('monitor');
+        $incident->load(['monitor', 'updates']);
 
         if ($incident->monitor === null) {
             return response()->json([
@@ -109,6 +116,128 @@ class IncidentController extends Controller
         return response()->json([
             'data' => IncidentResource::make($incident)->resolve(),
             'checks' => MonitorCheckResource::collection($relatedChecks)->resolve(),
+        ]);
+    }
+
+    public function store(StorePublicIncidentRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $publicTitle = PublicTextSanitizer::cleanRequired($validated['public_title']);
+        $publicDescription = PublicTextSanitizer::clean($validated['public_description'] ?? null);
+        $isPublic = (bool) ($validated['is_public'] ?? true);
+
+        $incident = Incident::query()->create([
+            'monitor_id' => (int) $validated['monitor_id'],
+            'title' => $publicTitle,
+            'description' => $publicDescription,
+            'status' => Incident::STATUS_OPEN,
+            'is_public' => $isPublic,
+            'public_title' => $publicTitle,
+            'public_description' => $publicDescription,
+            'started_at' => now(),
+            'resolved_at' => null,
+        ]);
+
+        if ($publicDescription !== null) {
+            $incident->updates()->create([
+                'status' => $validated['initial_update_status'] ?? IncidentUpdate::STATUS_INVESTIGATING,
+                'message' => $publicDescription,
+                'is_public' => $isPublic,
+            ]);
+        }
+
+        ReportCacheVersion::bump();
+        StatusPageCacheVersion::bump();
+        $incident->load(['monitor', 'updates']);
+
+        return response()->json([
+            'message' => 'Incident created successfully.',
+            'data' => IncidentResource::make($incident)->resolve(),
+        ], Response::HTTP_CREATED);
+    }
+
+    public function updatePublic(UpdateIncidentPublicRequest $request, Incident $incident): JsonResponse
+    {
+        $validated = $request->validated();
+
+        $incident->update([
+            'is_public' => (bool) $validated['is_public'],
+            'public_title' => PublicTextSanitizer::clean($validated['public_title'] ?? null),
+            'public_description' => PublicTextSanitizer::clean($validated['public_description'] ?? null),
+            'public_resolution_message' => PublicTextSanitizer::clean($validated['public_resolution_message'] ?? null),
+        ]);
+
+        StatusPageCacheVersion::bump();
+        $incident->refresh()->load(['monitor', 'updates']);
+
+        return response()->json([
+            'message' => 'Public incident visibility updated successfully.',
+            'data' => IncidentResource::make($incident)->resolve(),
+        ]);
+    }
+
+    public function storeUpdate(StoreIncidentUpdateRequest $request, Incident $incident): JsonResponse
+    {
+        $validated = $request->validated();
+        $cleanMessage = PublicTextSanitizer::cleanRequired($validated['message']);
+        $isPublic = (bool) ($validated['is_public'] ?? true);
+
+        $incident->updates()->create([
+            'status' => $validated['status'],
+            'message' => $cleanMessage,
+            'is_public' => $isPublic,
+        ]);
+
+        $shouldResolve = (bool) ($validated['resolve_incident'] ?? false)
+            || $validated['status'] === IncidentUpdate::STATUS_RESOLVED;
+
+        if ($shouldResolve && $incident->status !== Incident::STATUS_RESOLVED) {
+            $incident->update([
+                'status' => Incident::STATUS_RESOLVED,
+                'resolved_at' => now(),
+                'public_resolution_message' => $incident->public_resolution_message ?: $cleanMessage,
+            ]);
+            ReportCacheVersion::bump();
+        }
+
+        StatusPageCacheVersion::bump();
+        $incident->refresh()->load(['monitor', 'updates']);
+
+        return response()->json([
+            'message' => 'Incident update posted successfully.',
+            'data' => IncidentResource::make($incident)->resolve(),
+        ], Response::HTTP_CREATED);
+    }
+
+    public function resolve(Request $request, Incident $incident): JsonResponse
+    {
+        $validated = $request->validate([
+            'public_resolution_message' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $resolutionMsg = PublicTextSanitizer::clean($validated['public_resolution_message'] ?? null);
+
+        $incident->update([
+            'status' => Incident::STATUS_RESOLVED,
+            'resolved_at' => $incident->resolved_at ?? now(),
+            'public_resolution_message' => $resolutionMsg ?? $incident->public_resolution_message,
+        ]);
+
+        if ($resolutionMsg !== null) {
+            $incident->updates()->create([
+                'status' => IncidentUpdate::STATUS_RESOLVED,
+                'message' => $resolutionMsg,
+                'is_public' => (bool) $incident->is_public,
+            ]);
+        }
+
+        ReportCacheVersion::bump();
+        StatusPageCacheVersion::bump();
+        $incident->refresh()->load(['monitor', 'updates']);
+
+        return response()->json([
+            'message' => 'Incident resolved successfully.',
+            'data' => IncidentResource::make($incident)->resolve(),
         ]);
     }
 }

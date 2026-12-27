@@ -10,8 +10,12 @@ import {
   MonitorsPage,
   NotFoundPage,
   NotificationsPage,
+  PublicStatusPage,
   ReportsPage,
   SettingsPage,
+  StatusPageManagePage,
+  StatusPagePreviewPage,
+  StatusPagesPage,
 } from '../pages'
 import { GuestRoute } from './GuestRoute'
 import { ProtectedRoute } from './ProtectedRoute'
@@ -27,6 +31,9 @@ function PublicShellOutlet() {
 export function AppRoutes() {
   return (
     <Routes>
+      {/* Unauthenticated Public Status Page (zero admin nav or login controls) */}
+      <Route path="/status/:slug" element={<PublicStatusPage />} />
+
       <Route element={<PublicShellOutlet />}>
         <Route element={<GuestRoute />}>
           <Route path="/login" element={<LoginPage />} />
@@ -34,6 +41,7 @@ export function AppRoutes() {
       </Route>
 
       <Route element={<ProtectedRoute />}>
+        <Route path="/status-pages/:id/preview" element={<StatusPagePreviewPage />} />
         <Route element={<DashboardLayout />}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardOverviewPage />} />
@@ -43,6 +51,8 @@ export function AppRoutes() {
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/reports/monitors/:id" element={<MonitorReportDetailPage />} />
+          <Route path="/status-pages" element={<StatusPagesPage />} />
+          <Route path="/status-pages/:id" element={<StatusPageManagePage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>

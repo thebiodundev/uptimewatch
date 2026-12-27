@@ -4,13 +4,29 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardOverviewController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\IncidentController;
+use App\Http\Controllers\Api\V1\MaintenanceWindowController;
 use App\Http\Controllers\Api\V1\MonitorController;
 use App\Http\Controllers\Api\V1\MonitorHistoryController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\PublicStatusPageController;
 use App\Http\Controllers\Api\V1\ReportController;
+use App\Http\Controllers\Api\V1\StatusPageController;
+use App\Http\Controllers\Api\V1\StatusPageStructureController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class)->name('api.v1.health');
+
+// Unauthenticated, read-only public status page endpoints (rate-limited)
+Route::prefix('public/status-pages')
+    ->middleware('throttle:public-status')
+    ->name('api.v1.public.status-pages.')
+    ->group(function (): void {
+        Route::get('/{slug}', [PublicStatusPageController::class, 'show'])->name('show');
+        Route::get('/{slug}/history', [PublicStatusPageController::class, 'history'])->name('history');
+        Route::get('/{slug}/incidents', [PublicStatusPageController::class, 'incidents'])->name('incidents');
+        Route::get('/{slug}/maintenance', [PublicStatusPageController::class, 'maintenance'])->name('maintenance');
+        Route::get('/{slug}/logo', [PublicStatusPageController::class, 'logo'])->name('logo');
+    });
 
 Route::prefix('auth')->name('api.v1.auth.')->group(function (): void {
     Route::post('/login', [AuthController::class, 'login'])
@@ -52,7 +68,87 @@ Route::middleware('auth:sanctum')->group(function (): void {
 
     Route::prefix('incidents')->name('api.v1.incidents.')->group(function (): void {
         Route::get('/', [IncidentController::class, 'index'])->name('index');
+        Route::post('/', [IncidentController::class, 'store'])->name('store');
         Route::get('/{incident}', [IncidentController::class, 'show'])->whereNumber('incident')->name('show');
+        Route::put('/{incident}/public', [IncidentController::class, 'updatePublic'])
+            ->whereNumber('incident')
+            ->name('public.update');
+        Route::post('/{incident}/updates', [IncidentController::class, 'storeUpdate'])
+            ->whereNumber('incident')
+            ->name('updates.store');
+        Route::patch('/{incident}/resolve', [IncidentController::class, 'resolve'])
+            ->whereNumber('incident')
+            ->name('resolve');
+    });
+
+    Route::prefix('status-pages')->name('api.v1.status-pages.')->group(function (): void {
+        Route::get('/', [StatusPageController::class, 'index'])->name('index');
+        Route::post('/', [StatusPageController::class, 'store'])->name('store');
+        Route::get('/{statusPage}', [StatusPageController::class, 'show'])
+            ->whereNumber('statusPage')
+            ->name('show');
+        Route::put('/{statusPage}', [StatusPageController::class, 'update'])
+            ->whereNumber('statusPage')
+            ->name('update');
+        Route::delete('/{statusPage}', [StatusPageController::class, 'destroy'])
+            ->whereNumber('statusPage')
+            ->name('destroy');
+        Route::patch('/{statusPage}/publish', [StatusPageController::class, 'publish'])
+            ->whereNumber('statusPage')
+            ->name('publish');
+        Route::patch('/{statusPage}/unpublish', [StatusPageController::class, 'unpublish'])
+            ->whereNumber('statusPage')
+            ->name('unpublish');
+        Route::post('/{statusPage}/logo', [StatusPageController::class, 'uploadLogo'])
+            ->whereNumber('statusPage')
+            ->name('logo.upload');
+        Route::delete('/{statusPage}/logo', [StatusPageController::class, 'deleteLogo'])
+            ->whereNumber('statusPage')
+            ->name('logo.delete');
+        Route::get('/{statusPage}/logo', [StatusPageController::class, 'logo'])
+            ->whereNumber('statusPage')
+            ->name('logo.show');
+        Route::get('/{statusPage}/preview', [StatusPageController::class, 'preview'])
+            ->whereNumber('statusPage')
+            ->name('preview');
+
+        Route::post('/{statusPage}/groups', [StatusPageStructureController::class, 'storeGroup'])
+            ->whereNumber('statusPage')
+            ->name('groups.store');
+        Route::put('/{statusPage}/groups/{group}', [StatusPageStructureController::class, 'updateGroup'])
+            ->whereNumber(['statusPage', 'group'])
+            ->name('groups.update');
+        Route::delete('/{statusPage}/groups/{group}', [StatusPageStructureController::class, 'destroyGroup'])
+            ->whereNumber(['statusPage', 'group'])
+            ->name('groups.destroy');
+        Route::post('/{statusPage}/groups/{group}/services', [StatusPageStructureController::class, 'storeService'])
+            ->whereNumber(['statusPage', 'group'])
+            ->name('services.store');
+        Route::put('/{statusPage}/services/{service}', [StatusPageStructureController::class, 'updateService'])
+            ->whereNumber(['statusPage', 'service'])
+            ->name('services.update');
+        Route::delete('/{statusPage}/services/{service}', [StatusPageStructureController::class, 'destroyService'])
+            ->whereNumber(['statusPage', 'service'])
+            ->name('services.destroy');
+
+        Route::get('/{statusPage}/maintenance', [MaintenanceWindowController::class, 'index'])
+            ->whereNumber('statusPage')
+            ->name('maintenance.index');
+        Route::post('/{statusPage}/maintenance', [MaintenanceWindowController::class, 'store'])
+            ->whereNumber('statusPage')
+            ->name('maintenance.store');
+        Route::put('/{statusPage}/maintenance/{maintenance}', [MaintenanceWindowController::class, 'update'])
+            ->whereNumber(['statusPage', 'maintenance'])
+            ->name('maintenance.update');
+        Route::patch('/{statusPage}/maintenance/{maintenance}/complete', [MaintenanceWindowController::class, 'complete'])
+            ->whereNumber(['statusPage', 'maintenance'])
+            ->name('maintenance.complete');
+        Route::patch('/{statusPage}/maintenance/{maintenance}/cancel', [MaintenanceWindowController::class, 'cancel'])
+            ->whereNumber(['statusPage', 'maintenance'])
+            ->name('maintenance.cancel');
+        Route::delete('/{statusPage}/maintenance/{maintenance}', [MaintenanceWindowController::class, 'destroy'])
+            ->whereNumber(['statusPage', 'maintenance'])
+            ->name('maintenance.destroy');
     });
 
     Route::prefix('notifications')->name('api.v1.notifications.')->group(function (): void {
