@@ -1,0 +1,81 @@
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --color-bg: #f8fafc;
+  --color-bg-subtle: #f1f5f9;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-surface-hover: #f8fafc;
+
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
+
+  --color-accent: #059669;
+  --color-accent-hover: #047857;
+  --color-accent-soft: #ecfdf5;
+  --color-accent-border: #a7f3d0;
+  --color-accent-contrast: #ffffff;
+
+  --color-status-ok: #059669;
+  --color-status-ok-bg: #ecfdf5;
+  --color-status-ok-border: #a7f3d0;
+
+  --color-status-error: #dc2626;
+  --color-status-error-bg: #fef2f2;
+  --color-status-error-border: #fecaca;
+
+  --color-status-pending: #b45309;
+  --color-status-pending-bg: #fffbeb;
+  --color-status-pending-border: #fde68a;
+
+  --color-focus-ring: #059669;
+
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-md: 0 4px 16px -4px rgb(15 23 42 / 0.08), 0 1px 3px 0 rgb(15 23 42 / 0.04);
+}
+
+[data-theme='dark'],
+.dark {
+  color-scheme: dark;
+
+  --color-bg: #090d14;
+  --color-bg-subtle: #0f1520;
+  --color-surface: #111826;
+  --color-surface-elevated: #162032;
+  --color-surface-hover: #1a2538;
+
+  --color-border: #1f2b3e;
+  --color-border-strong: #2e3e57;
+
+  --color-text-primary: #f1f5f9;
+  --color-text-secondary: #94a3b8;
+  --color-text-muted: #78889e;
+
+  --color-accent: #10b981;
+  --color-accent-hover: #34d399;
+  --color-accent-soft: rgb(16 185 129 / 0.12);
+  --color-accent-border: rgb(16 185 129 / 0.3);
+  --color-accent-contrast: #042f2e;
+
+  --color-status-ok: #34d399;
+  --color-status-ok-bg: rgb(16 185 129 / 0.12);
+  --color-status-ok-border: rgb(16 185 129 / 0.28);
+
+  --color-status-error: #f87171;
+  --color-status-error-bg: rgb(239 68 68 / 0.12);
+  --color-status-error-border: rgb(239 68 68 / 0.28);
+
+  --color-status-pending: #fbbf24;
+  --color-status-pending-bg: rgb(245 158 11 / 0.12);
+  --color-status-pending-border: rgb(245 158 11 / 0.28);
+
+  --color-focus-ring: #10b981;
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.45), 0 1px 3px 0 rgb(0 0 0 / 0.3);
+}
