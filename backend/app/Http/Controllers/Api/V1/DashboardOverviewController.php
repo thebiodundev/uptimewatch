@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\HeartbeatEvent;
+use App\Models\HeartbeatMonitor;
 use App\Models\Incident;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
@@ -140,19 +142,38 @@ class DashboardOverviewController extends Controller
             ];
         })->values()->all();
 
-        $recentIncidents = $allMonitorIds === []
+        $heartbeatSummaryRow = HeartbeatMonitor::query()
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw("SUM(CASE WHEN is_active = 1 AND current_status = 'up' THEN 1 ELSE 0 END) as healthy")
+            ->selectRaw("SUM(CASE WHEN is_active = 1 AND current_status = 'down' THEN 1 ELSE 0 END) as down_count")
+            ->selectRaw("SUM(CASE WHEN is_active = 1 AND current_status = 'pending' THEN 1 ELSE 0 END) as pending_count")
+            ->selectRaw('SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) as paused')
+            ->first();
+
+        $allHeartbeatIds = HeartbeatMonitor::query()->pluck('id')->all();
+
+        $recentIncidents = ($allMonitorIds === [] && $allHeartbeatIds === [])
             ? []
             : Incident::query()
-                ->whereIn('monitor_id', $allMonitorIds)
-                ->with('monitor')
+                ->where(static function ($q) use ($allMonitorIds, $allHeartbeatIds): void {
+                    if ($allMonitorIds !== []) {
+                        $q->whereIn('monitor_id', $allMonitorIds);
+                    }
+                    if ($allHeartbeatIds !== []) {
+                        $q->orWhereIn('heartbeat_monitor_id', $allHeartbeatIds);
+                    }
+                })
+                ->with(['monitor', 'heartbeatMonitor'])
                 ->latest('started_at')
                 ->latest('id')
                 ->limit(5)
                 ->get()
                 ->map(static fn (Incident $incident): array => [
                     'id' => $incident->id,
+                    'sourceType' => $incident->source_type ?? Incident::SOURCE_WEBSITE,
                     'monitorId' => $incident->monitor_id,
-                    'monitorName' => $incident->monitor?->name ?? 'Monitor',
+                    'heartbeatMonitorId' => $incident->heartbeat_monitor_id,
+                    'monitorName' => $incident->monitor?->name ?? $incident->heartbeatMonitor?->name ?? 'Monitor',
                     'status' => $incident->status === Incident::STATUS_OPEN ? 'ongoing' : 'resolved',
                     'summary' => $incident->description ?? $incident->title,
                     'startedAt' => $incident->started_at->toISOString(),
@@ -170,6 +191,16 @@ class DashboardOverviewController extends Controller
                 ->latest('checked_at')
                 ->latest('id')
                 ->limit(8)
+                ->get();
+
+        $latestHeartbeatEvents = $allHeartbeatIds === []
+            ? collect()
+            : HeartbeatEvent::query()
+                ->whereIn('heartbeat_monitor_id', $allHeartbeatIds)
+                ->with('heartbeatMonitor')
+                ->latest('received_at')
+                ->latest('id')
+                ->limit(5)
                 ->get();
 
         $recentActivity = [];
@@ -207,8 +238,22 @@ class DashboardOverviewController extends Controller
             ];
         }
 
+        foreach ($latestHeartbeatEvents as $hbEvent) {
+            $hbName = $hbEvent->heartbeatMonitor?->name ?? 'Heartbeat';
+            $clientUa = is_array($hbEvent->metadata) && is_string($hbEvent->metadata['user_agent'] ?? null)
+                ? $hbEvent->metadata['user_agent']
+                : null;
+            $recentActivity[] = [
+                'id' => "heartbeat-{$hbEvent->id}",
+                'type' => 'heartbeat',
+                'title' => "{$hbName} heartbeat received",
+                'description' => $clientUa ? "Client: {$clientUa}" : 'External heartbeat ping recorded',
+                'occurredAt' => $hbEvent->received_at->toISOString(),
+            ];
+        }
+
         $latestNotificationLogs = NotificationLog::query()
-            ->with('monitor')
+            ->with(['monitor', 'heartbeatMonitor'])
             ->latest('created_at')
             ->latest('id')
             ->limit(5)
@@ -216,7 +261,7 @@ class DashboardOverviewController extends Controller
 
         foreach ($latestNotificationLogs as $log) {
             $channelLabel = $log->channel === NotificationLog::CHANNEL_TELEGRAM ? 'Telegram' : 'Email';
-            $targetName = $log->monitor?->name ?? $log->recipient;
+            $targetName = $log->monitor?->name ?? $log->heartbeatMonitor?->name ?? $log->recipient;
             $eventLabel = match ($log->event_type) {
                 NotificationLog::EVENT_MONITOR_DOWN => 'outage alert',
                 NotificationLog::EVENT_MONITOR_RECOVERED => 'recovery alert',
@@ -262,6 +307,13 @@ class DashboardOverviewController extends Controller
                 'down' => $downCount,
                 'unknown' => $unknownCount,
                 'overallUptimePercent' => $overallUptimePercent,
+            ],
+            'heartbeats' => [
+                'total' => (int) ($heartbeatSummaryRow->total ?? 0),
+                'healthy' => (int) ($heartbeatSummaryRow->healthy ?? 0),
+                'down' => (int) ($heartbeatSummaryRow->down_count ?? 0),
+                'pending' => (int) ($heartbeatSummaryRow->pending_count ?? 0),
+                'paused' => (int) ($heartbeatSummaryRow->paused ?? 0),
             ],
             'notifications' => [
                 'emailEnabled' => $notificationSetting->email_enabled,

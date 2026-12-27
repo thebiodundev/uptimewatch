@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
     'monitor_id',
+    'heartbeat_monitor_id',
     'incident_id',
     'channel',
     'event_type',
@@ -61,6 +62,14 @@ class NotificationLog extends Model
     public function monitor(): BelongsTo
     {
         return $this->belongsTo(Monitor::class);
+    }
+
+    /**
+     * @return BelongsTo<HeartbeatMonitor, $this>
+     */
+    public function heartbeatMonitor(): BelongsTo
+    {
+        return $this->belongsTo(HeartbeatMonitor::class);
     }
 
     /**

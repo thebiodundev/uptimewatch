@@ -177,16 +177,28 @@ export function IncidentsPage() {
                         <Badge tone={incident.status === 'open' ? 'error' : 'ok'} showDot>
                           {incident.status === 'open' ? 'Open' : 'Resolved'}
                         </Badge>
+                        {incident.source_type === 'heartbeat' && (
+                          <Badge tone="neutral">Heartbeat</Badge>
+                        )}
                         <p className="truncate text-sm font-semibold text-text-primary">
                           {incident.title}
                         </p>
                       </div>
                       <p className="truncate text-xs text-text-secondary">
-                        {incident.description ?? 'Consecutive monitoring checks failed.'}
+                        {incident.description ??
+                          (incident.source_type === 'heartbeat'
+                            ? 'Expected external heartbeat was missed.'
+                            : 'Consecutive monitoring checks failed.')}
                       </p>
                       {incident.monitor?.url && (
                         <p className="truncate font-mono text-[11px] text-text-muted">
                           {incident.monitor.url}
+                        </p>
+                      )}
+                      {incident.heartbeat_monitor && (
+                        <p className="truncate font-mono text-[11px] text-text-muted">
+                          Heartbeat: {incident.heartbeat_monitor.name} (
+                          {incident.heartbeat_monitor.public_id})
                         </p>
                       )}
                     </div>

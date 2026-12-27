@@ -20,11 +20,17 @@ class NotificationLogResource extends JsonResource
         return [
             'id' => $this->id,
             'monitor_id' => $this->monitor_id,
+            'heartbeat_monitor_id' => $this->heartbeat_monitor_id,
             'incident_id' => $this->incident_id,
             'monitor' => $this->whenLoaded('monitor', fn (): ?array => $this->monitor ? [
                 'id' => $this->monitor->id,
                 'name' => $this->monitor->name,
                 'url' => $this->monitor->url,
+            ] : null),
+            'heartbeat_monitor' => $this->whenLoaded('heartbeatMonitor', fn (): ?array => $this->heartbeatMonitor ? [
+                'id' => $this->heartbeatMonitor->id,
+                'name' => $this->heartbeatMonitor->name,
+                'public_id' => $this->heartbeatMonitor->public_id,
             ] : null),
             'channel' => $this->channel,
             'event_type' => $this->event_type,

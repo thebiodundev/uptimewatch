@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'monitor_id',
+    'heartbeat_monitor_id',
+    'source_type',
     'title',
     'description',
     'status',
@@ -31,6 +33,10 @@ class Incident extends Model
 
     public const STATUS_RESOLVED = 'resolved';
 
+    public const SOURCE_WEBSITE = 'website';
+
+    public const SOURCE_HEARTBEAT = 'heartbeat';
+
     /**
      * @return array<string, string>
      */
@@ -49,6 +55,14 @@ class Incident extends Model
     public function monitor(): BelongsTo
     {
         return $this->belongsTo(Monitor::class);
+    }
+
+    /**
+     * @return BelongsTo<HeartbeatMonitor, $this>
+     */
+    public function heartbeatMonitor(): BelongsTo
+    {
+        return $this->belongsTo(HeartbeatMonitor::class);
     }
 
     /**

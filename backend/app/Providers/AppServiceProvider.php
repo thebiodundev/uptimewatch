@@ -79,5 +79,23 @@ class AppServiceProvider extends ServiceProvider
                     'message' => 'Too many status requests. Please slow down and try again shortly.',
                 ], 429, $headers));
         });
+
+        RateLimiter::for('heartbeat-ping', function (Request $request): array {
+            $ip = (string) $request->ip();
+            $tokenHash = hash('sha256', (string) $request->route('token', ''));
+
+            $tooManyResponse = static fn (Request $req, array $headers) => response()->json([
+                'message' => 'Too many heartbeat requests. Please slow down.',
+            ], 429, $headers);
+
+            return [
+                Limit::perMinute(60)
+                    ->by("hb-token:{$tokenHash}")
+                    ->response($tooManyResponse),
+                Limit::perMinute(120)
+                    ->by("hb-ip:{$ip}")
+                    ->response($tooManyResponse),
+            ];
+        });
     }
 }

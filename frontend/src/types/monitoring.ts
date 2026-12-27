@@ -1,3 +1,4 @@
+import type { HeartbeatSummary } from './heartbeats'
 import type { DashboardNotificationsSummary } from './notifications'
 
 export type TimeRange = '24h' | '7d' | '30d' | '90d'
@@ -120,13 +121,24 @@ export interface MonitorCheckListParams {
 
 export interface IncidentRecord {
   id: number
-  monitor_id: number
+  source_type?: 'website' | 'heartbeat'
+  monitor_id: number | null
+  heartbeat_monitor_id?: number | null
   monitor?: {
     id: number
     name: string
     url: string
     current_status?: MonitorCurrentStatus
     is_active?: boolean
+  } | null
+  heartbeat_monitor?: {
+    id: number
+    public_id: string
+    name: string
+    current_status?: string
+    is_active?: boolean
+    expected_interval_minutes?: number
+    grace_period_minutes?: number
   } | null
   title: string
   description: string | null
@@ -209,7 +221,9 @@ export interface MonitorSummary {
 
 export interface IncidentSummary {
   id: number | string
-  monitorId?: number
+  sourceType?: 'website' | 'heartbeat'
+  monitorId?: number | null
+  heartbeatMonitorId?: number | null
   monitorName: string
   status: 'ongoing' | 'resolved'
   summary: string
@@ -220,7 +234,7 @@ export interface IncidentSummary {
 
 export interface ActivityItem {
   id: number | string
-  type: 'check' | 'incident' | 'notification' | 'system'
+  type: 'check' | 'incident' | 'notification' | 'heartbeat' | 'system'
   title: string
   description: string
   occurredAt: string
@@ -229,6 +243,7 @@ export interface ActivityItem {
 export interface DashboardOverviewData {
   range: TimeRange
   summary: DashboardSummary
+  heartbeats?: HeartbeatSummary
   notifications?: DashboardNotificationsSummary
   uptimeHistory: UptimeDataPoint[]
   responseTimeHistory: ResponseTimeDataPoint[]

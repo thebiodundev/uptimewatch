@@ -3,11 +3,13 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardOverviewController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\HeartbeatMonitorController;
 use App\Http\Controllers\Api\V1\IncidentController;
 use App\Http\Controllers\Api\V1\MaintenanceWindowController;
 use App\Http\Controllers\Api\V1\MonitorController;
 use App\Http\Controllers\Api\V1\MonitorHistoryController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\PublicHeartbeatController;
 use App\Http\Controllers\Api\V1\PublicStatusPageController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\StatusPageController;
@@ -18,6 +20,12 @@ Route::get('/health', HealthController::class)->name('api.v1.health');
 Route::get('/health/ready', [HealthController::class, 'ready'])
     ->middleware('throttle:public-status')
     ->name('api.v1.health.ready');
+
+// Public, token-authenticated external heartbeat ingestion endpoint
+Route::post('/heartbeat/{token}', [PublicHeartbeatController::class, 'ping'])
+    ->middleware('throttle:heartbeat-ping')
+    ->where('token', '[A-Za-z0-9_-]{8,128}')
+    ->name('api.v1.heartbeat.ping');
 
 // Unauthenticated, read-only public status page endpoints (rate-limited)
 Route::prefix('public/status-pages')
@@ -66,6 +74,35 @@ Route::middleware('auth:sanctum')->group(function (): void {
             ->name('checks');
         Route::get('/{monitor}/incidents', [MonitorHistoryController::class, 'incidents'])
             ->whereNumber('monitor')
+            ->name('incidents');
+    });
+
+    Route::prefix('heartbeats')->name('api.v1.heartbeats.')->group(function (): void {
+        Route::get('/', [HeartbeatMonitorController::class, 'index'])->name('index');
+        Route::post('/', [HeartbeatMonitorController::class, 'store'])->name('store');
+        Route::get('/{heartbeatMonitor}', [HeartbeatMonitorController::class, 'show'])
+            ->whereNumber('heartbeatMonitor')
+            ->name('show');
+        Route::put('/{heartbeatMonitor}', [HeartbeatMonitorController::class, 'update'])
+            ->whereNumber('heartbeatMonitor')
+            ->name('update');
+        Route::delete('/{heartbeatMonitor}', [HeartbeatMonitorController::class, 'destroy'])
+            ->whereNumber('heartbeatMonitor')
+            ->name('destroy');
+        Route::patch('/{heartbeatMonitor}/pause', [HeartbeatMonitorController::class, 'pause'])
+            ->whereNumber('heartbeatMonitor')
+            ->name('pause');
+        Route::patch('/{heartbeatMonitor}/resume', [HeartbeatMonitorController::class, 'resume'])
+            ->whereNumber('heartbeatMonitor')
+            ->name('resume');
+        Route::post('/{heartbeatMonitor}/regenerate-token', [HeartbeatMonitorController::class, 'regenerateToken'])
+            ->whereNumber('heartbeatMonitor')
+            ->name('regenerate-token');
+        Route::get('/{heartbeatMonitor}/events', [HeartbeatMonitorController::class, 'events'])
+            ->whereNumber('heartbeatMonitor')
+            ->name('events');
+        Route::get('/{heartbeatMonitor}/incidents', [HeartbeatMonitorController::class, 'incidents'])
+            ->whereNumber('heartbeatMonitor')
             ->name('incidents');
     });
 

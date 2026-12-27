@@ -2,6 +2,8 @@ import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { AppShell, DashboardLayout } from '../components/layout'
 import {
   DashboardOverviewPage,
+  HeartbeatDetailPage,
+  HeartbeatsPage,
   HistoryPage,
   IncidentDetailPage,
   IncidentsPage,
@@ -46,6 +48,8 @@ export function AppRoutes() {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardOverviewPage />} />
           <Route path="/monitors" element={<MonitorsPage />} />
+          <Route path="/heartbeats" element={<HeartbeatsPage />} />
+          <Route path="/heartbeats/:id" element={<HeartbeatDetailPage />} />
           <Route path="/incidents" element={<IncidentsPage />} />
           <Route path="/incidents/:id" element={<IncidentDetailPage />} />
           <Route path="/history" element={<HistoryPage />} />

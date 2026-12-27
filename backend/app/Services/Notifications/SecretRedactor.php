@@ -27,6 +27,10 @@ class SecretRedactor
         // Redact Telegram bot token URL segments (bot123456789:AA...)
         $sanitized = (string) preg_replace('/bot\d{5,}:[A-Za-z0-9_-]{10,}/', 'bot[REDACTED]', $sanitized);
 
+        // Redact UptimeWatch heartbeat tokens (uwhb_... and /heartbeat/<token>)
+        $sanitized = (string) preg_replace('/uwhb_[a-f0-9]{16,}/i', 'uwhb_[REDACTED]', $sanitized);
+        $sanitized = (string) preg_replace('#(/heartbeat/)[A-Za-z0-9_-]{12,}#i', '$1[REDACTED]', $sanitized);
+
         // Redact credential-style URLs or key=value secrets
         $sanitized = (string) preg_replace('/(password|pass|token|secret)\s*[:=]\s*[^\s;,&]+/i', '$1=[REDACTED]', $sanitized);
         $sanitized = (string) preg_replace('#(https?|smtps?)://[^/\s:@]+:[^/\s@]+@#i', '$1://[REDACTED]@', $sanitized);

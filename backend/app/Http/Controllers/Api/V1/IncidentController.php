@@ -25,14 +25,18 @@ class IncidentController extends Controller
     {
         $perPage = max(1, min(100, (int) $request->query('per_page', 20)));
         $status = (string) $request->query('status', 'all');
+        $sourceType = (string) $request->query('source_type', 'all');
         $monitorId = $request->query('monitor_id');
+        $heartbeatMonitorId = $request->query('heartbeat_monitor_id');
         $range = (string) $request->query('range', '');
         $from = $request->query('from');
         $to = $request->query('to');
 
         $query = Incident::query()
-            ->whereHas('monitor')
-            ->with(['monitor', 'updates'])
+            ->where(static function ($q): void {
+                $q->whereHas('monitor')->orWhereHas('heartbeatMonitor');
+            })
+            ->with(['monitor', 'heartbeatMonitor', 'updates'])
             ->latest('started_at')
             ->latest('id');
 
@@ -40,8 +44,16 @@ class IncidentController extends Controller
             $query->where('status', $status);
         }
 
+        if (in_array($sourceType, [Incident::SOURCE_WEBSITE, Incident::SOURCE_HEARTBEAT], true)) {
+            $query->where('source_type', $sourceType);
+        }
+
         if (is_numeric($monitorId) && (int) $monitorId > 0) {
             $query->where('monitor_id', (int) $monitorId);
+        }
+
+        if (is_numeric($heartbeatMonitorId) && (int) $heartbeatMonitorId > 0) {
+            $query->where('heartbeat_monitor_id', (int) $heartbeatMonitorId);
         }
 
         if (is_string($from) && trim($from) !== '') {
@@ -74,8 +86,14 @@ class IncidentController extends Controller
 
         $paginator = $query->paginate($perPage);
 
-        $openCount = Incident::query()->whereHas('monitor')->open()->count();
-        $resolvedCount = Incident::query()->whereHas('monitor')->resolved()->count();
+        $openCount = Incident::query()
+            ->where(static fn ($q) => $q->whereHas('monitor')->orWhereHas('heartbeatMonitor'))
+            ->open()
+            ->count();
+        $resolvedCount = Incident::query()
+            ->where(static fn ($q) => $q->whereHas('monitor')->orWhereHas('heartbeatMonitor'))
+            ->resolved()
+            ->count();
 
         return response()->json([
             'data' => IncidentResource::collection($paginator->items())->resolve(),
@@ -94,24 +112,26 @@ class IncidentController extends Controller
 
     public function show(Incident $incident): JsonResponse
     {
-        $incident->load(['monitor', 'updates']);
+        $incident->load(['monitor', 'heartbeatMonitor', 'updates']);
 
-        if ($incident->monitor === null) {
+        if ($incident->monitor === null && $incident->heartbeatMonitor === null) {
             return response()->json([
                 'message' => 'Resource not found.',
             ], Response::HTTP_NOT_FOUND);
         }
 
-        $relatedChecks = MonitorCheck::query()
-            ->where('monitor_id', $incident->monitor_id)
-            ->where('checked_at', '>=', $incident->started_at->copy()->subMinutes(15))
-            ->when(
-                $incident->resolved_at !== null,
-                fn ($query) => $query->where('checked_at', '<=', $incident->resolved_at->copy()->addMinutes(15)),
-            )
-            ->latest('checked_at')
-            ->limit(25)
-            ->get();
+        $relatedChecks = $incident->monitor_id !== null
+            ? MonitorCheck::query()
+                ->where('monitor_id', $incident->monitor_id)
+                ->where('checked_at', '>=', $incident->started_at->copy()->subMinutes(15))
+                ->when(
+                    $incident->resolved_at !== null,
+                    fn ($query) => $query->where('checked_at', '<=', $incident->resolved_at->copy()->addMinutes(15)),
+                )
+                ->latest('checked_at')
+                ->limit(25)
+                ->get()
+            : collect();
 
         return response()->json([
             'data' => IncidentResource::make($incident)->resolve(),
@@ -168,7 +188,7 @@ class IncidentController extends Controller
         ]);
 
         StatusPageCacheVersion::bump();
-        $incident->refresh()->load(['monitor', 'updates']);
+        $incident->refresh()->load(['monitor', 'heartbeatMonitor', 'updates']);
 
         return response()->json([
             'message' => 'Public incident visibility updated successfully.',
@@ -201,7 +221,7 @@ class IncidentController extends Controller
         }
 
         StatusPageCacheVersion::bump();
-        $incident->refresh()->load(['monitor', 'updates']);
+        $incident->refresh()->load(['monitor', 'heartbeatMonitor', 'updates']);
 
         return response()->json([
             'message' => 'Incident update posted successfully.',
@@ -233,7 +253,7 @@ class IncidentController extends Controller
 
         ReportCacheVersion::bump();
         StatusPageCacheVersion::bump();
-        $incident->refresh()->load(['monitor', 'updates']);
+        $incident->refresh()->load(['monitor', 'heartbeatMonitor', 'updates']);
 
         return response()->json([
             'message' => 'Incident resolved successfully.',

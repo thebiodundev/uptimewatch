@@ -11,3 +11,7 @@ Artisan::command('inspire', function () {
 Schedule::command('uptimewatch:dispatch-checks')
     ->everyMinute()
     ->withoutOverlapping(2);
+
+Schedule::command('uptimewatch:check-heartbeats')
+    ->everyMinute()
+    ->withoutOverlapping(2);

@@ -9,6 +9,24 @@ export type {
   LogoutResponse,
 } from './auth'
 export type {
+  HeartbeatCurrentStatus,
+  HeartbeatDetailResponse,
+  HeartbeatDisplayStatus,
+  HeartbeatEvent,
+  HeartbeatEventsResponse,
+  HeartbeatFilterStatus,
+  HeartbeatIncidentsResponse,
+  HeartbeatListParams,
+  HeartbeatListResponse,
+  HeartbeatMonitor,
+  HeartbeatMutationResponse,
+  HeartbeatOpenIncident,
+  HeartbeatPayload,
+  HeartbeatSetupResponse,
+  HeartbeatSetupSecret,
+  HeartbeatSummary,
+} from './heartbeats'
+export type {
   ActivityItem,
   CheckNowResponse,
   DashboardOverviewData,
@@ -66,6 +84,8 @@ export type {
   ReportDateRangeMeta,
   ReportFilterParams,
   ReportGranularity,
+  ReportHeartbeatMonitorRow,
+  ReportHeartbeatsAnalytics,
   ReportIncidentAnalytics,
   ReportIncidentRow,
   ReportMeta,
@@ -109,6 +129,7 @@ export type {
   StatusPageListResponse,
   StatusPagePayload,
   StatusPagePreviewData,
+  StatusPageServiceHeartbeatInfo,
   StatusPageServiceMonitorInfo,
 } from './statusPages'
 export type { ThemeContextValue, ThemeMode } from './theme'

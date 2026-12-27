@@ -202,7 +202,8 @@ export function useStatusPageMutations() {
         statusPageId: number
         groupId: number
         payload: {
-          monitor_id: number
+          monitor_id?: number
+          heartbeat_monitor_id?: number
           display_name?: string | null
           description?: string | null
           display_order?: number

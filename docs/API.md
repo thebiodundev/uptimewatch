@@ -56,8 +56,26 @@ Errors under `/api/v1/*` always return JSON with a `message` field:
 - `GET /api/v1/monitors/{monitor}/checks` — Paginated check history for a monitor (`from`, `to`, `status=up|down`).
 - `GET /api/v1/monitors/{monitor}/incidents` — Paginated incidents for a monitor (`from`, `to`, `status=open|resolved`).
 - `GET /api/v1/checks` — Paginated global check history (`monitor_id`, `status`, `from`, `to`).
-- `GET /api/v1/incidents` — Paginated global incidents (`monitor_id`, `status`, `from`, `to`).
-- `GET /api/v1/incidents/{incident}` — Detailed incident view including monitor reference and outage duration.
+- `GET /api/v1/incidents` — Paginated global incidents (`monitor_id`, `heartbeat_monitor_id`, `source_type=website|heartbeat`, `status`, `from`, `to`).
+- `GET /api/v1/incidents/{incident}` — Detailed incident view including website or heartbeat monitor reference and outage duration.
+
+---
+
+## External Heartbeat Monitoring Endpoints
+
+### Public Token-Authenticated Endpoint
+- `POST /api/v1/heartbeat/{token}` — Public, unauthenticated endpoint authenticated solely by an opaque `uwhb_<48-hex>` secret token (`throttle:heartbeat-ping`: 60/min per token hash, 120/min per IP). Returns `200 {"status": "ok", "received_at": "..."}` on success, `409` if paused, or `404` for invalid/revoked/deleted tokens.
+
+### Administrator Heartbeat Endpoints (`auth:sanctum`)
+- `GET /api/v1/heartbeats` — Paginated heartbeat monitor list with summary counts (`search`, `status=all|healthy|down|pending|paused`, `per_page`). Never exposes `token_hash`.
+- `POST /api/v1/heartbeats` — Create a heartbeat monitor and return the plaintext secret token **once** in `setup.token` and `setup.endpoint_url`.
+- `GET /api/v1/heartbeats/{heartbeatMonitor}` — View heartbeat monitor details (masked `token_prefix` only).
+- `PUT /api/v1/heartbeats/{heartbeatMonitor}` — Update name, description, `expected_interval_minutes`, and `grace_period_minutes`.
+- `PATCH /api/v1/heartbeats/{heartbeatMonitor}/pause` & `PATCH /api/v1/heartbeats/{heartbeatMonitor}/resume` — Pause or resume scheduled overdue checks.
+- `POST /api/v1/heartbeats/{heartbeatMonitor}/regenerate-token` — Immediately revoke the previous token and issue a new one-time secret in `setup`.
+- `DELETE /api/v1/heartbeats/{heartbeatMonitor}` — Soft-delete a heartbeat monitor and invalidate its endpoint.
+- `GET /api/v1/heartbeats/{heartbeatMonitor}/events` — Paginated incoming heartbeat event history.
+- `GET /api/v1/heartbeats/{heartbeatMonitor}/incidents` — Paginated missed-heartbeat incidents.
 
 ---
 

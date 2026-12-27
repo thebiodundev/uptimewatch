@@ -30,17 +30,30 @@ export interface StatusPageServiceMonitorInfo {
   last_checked_at: string | null
 }
 
+export interface StatusPageServiceHeartbeatInfo {
+  id: number
+  public_id: string
+  name: string
+  is_active: boolean
+  current_status: string
+  expected_interval_minutes: number
+  last_heartbeat_at: string | null
+}
+
 export interface AdminStatusPageService {
   id: number
   status_page_id: number
   status_page_group_id: number
-  monitor_id: number
+  monitor_id: number | null
+  heartbeat_monitor_id?: number | null
+  service_type?: 'website' | 'heartbeat'
   display_name: string | null
   public_name: string
   description: string | null
   display_order: number
   is_visible: boolean
   monitor: StatusPageServiceMonitorInfo | null
+  heartbeat_monitor?: StatusPageServiceHeartbeatInfo | null
 }
 
 export interface AdminStatusPageGroup {
@@ -132,6 +145,7 @@ export interface MaintenancePayload {
 
 export interface PublicStatusServiceItem {
   id: number
+  service_type?: 'website' | 'heartbeat'
   name: string
   description: string | null
   status: PublicOverallStatusKey

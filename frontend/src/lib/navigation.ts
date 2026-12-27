@@ -3,6 +3,7 @@ import {
   BarChart3,
   Bell,
   Globe,
+  HeartPulse,
   History,
   LayoutDashboard,
   Radio,
@@ -40,6 +41,15 @@ export const DASHBOARD_NAV_ITEMS: ReadonlyArray<DashboardNavItem> = [
     description: 'Configure and track HTTP/HTTPS endpoints across your sites.',
     group: 'Monitoring',
     icon: Globe,
+  },
+  {
+    path: '/heartbeats',
+    label: 'Heartbeats',
+    pageTitle: 'Heartbeats',
+    description:
+      'Monitor external cron jobs, workers, and scheduled scripts via push pings.',
+    group: 'Monitoring',
+    icon: HeartPulse,
   },
   {
     path: '/incidents',
@@ -113,6 +123,19 @@ export function getNavigationMeta(pathname: string): {
     return {
       title: matched.pageTitle,
       breadcrumbs: [{ label: 'UptimeWatch' }, { label: matched.pageTitle }],
+      item: matched,
+    }
+  }
+
+  if (pathname.startsWith('/heartbeats/')) {
+    const heartbeatId = pathname.replace('/heartbeats/', '')
+    return {
+      title: `Heartbeat #${heartbeatId}`,
+      breadcrumbs: [
+        { label: 'UptimeWatch', to: '/dashboard' },
+        { label: 'Heartbeats', to: '/heartbeats' },
+        { label: `#${heartbeatId}` },
+      ],
       item: matched,
     }
   }

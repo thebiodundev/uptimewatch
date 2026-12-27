@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
     'status_page_id',
     'status_page_group_id',
     'monitor_id',
+    'heartbeat_monitor_id',
     'display_name',
     'description',
     'display_order',
@@ -62,6 +63,14 @@ class StatusPageService extends Model
     }
 
     /**
+     * @return BelongsTo<HeartbeatMonitor, $this>
+     */
+    public function heartbeatMonitor(): BelongsTo
+    {
+        return $this->belongsTo(HeartbeatMonitor::class);
+    }
+
+    /**
      * @return BelongsToMany<MaintenanceWindow, $this>
      */
     public function maintenanceWindows(): BelongsToMany
@@ -80,6 +89,8 @@ class StatusPageService extends Model
             return trim($this->display_name);
         }
 
-        return $this->monitor?->name ?? "Service #{$this->id}";
+        return $this->monitor?->name
+            ?? $this->heartbeatMonitor?->name
+            ?? "Service #{$this->id}";
     }
 }

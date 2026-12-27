@@ -118,7 +118,7 @@ class NotificationController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         $query = NotificationLog::query()
-            ->with('monitor')
+            ->with(['monitor', 'heartbeatMonitor'])
             ->latest('created_at')
             ->latest('id');
 
@@ -147,6 +147,9 @@ class NotificationController extends Controller
                     ->orWhere('message', 'like', "%{$escaped}%")
                     ->orWhereHas('monitor', function ($monitorQuery) use ($escaped): void {
                         $monitorQuery->where('name', 'like', "%{$escaped}%");
+                    })
+                    ->orWhereHas('heartbeatMonitor', function ($hbQuery) use ($escaped): void {
+                        $hbQuery->where('name', 'like', "%{$escaped}%");
                     });
             });
         }
@@ -180,7 +183,7 @@ class NotificationController extends Controller
 
     public function showLog(NotificationLog $log): JsonResponse
     {
-        $log->load('monitor');
+        $log->load(['monitor', 'heartbeatMonitor']);
 
         return response()->json([
             'data' => NotificationLogResource::make($log)->resolve(),

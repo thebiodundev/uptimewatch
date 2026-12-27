@@ -2,9 +2,9 @@
 
 **Know when your website goes down.**
 
-UptimeWatch is a self-hosted website uptime monitoring application designed for a single administrator. It monitors registered websites on configurable intervals with SSRF/DNS-rebinding protection, tracks uptime and response times, detects outages and recoveries via an incident state machine, delivers queued Email (SMTP) and Telegram Bot notifications, generates real-data availability reports and PDF/CSV exports, and publishes branded public status pages.
+UptimeWatch is a self-hosted website and external heartbeat monitoring application designed for a single administrator. It monitors registered websites on configurable intervals with SSRF/DNS-rebinding protection, accepts push heartbeats from cron jobs and scheduled scripts, tracks uptime and response times, detects outages and recoveries via an incident state machine, delivers queued Email (SMTP) and Telegram Bot notifications, generates real-data availability reports and PDF/CSV exports, and publishes branded public status pages.
 
-> **Current stage:** Stage 9 — Production Hardening & Reliability (completed Stages 1–9: Foundation, Single-Admin Sanctum Auth, Dashboard UI, Website Management, Automated Monitoring Engine, Queued Email & Telegram Notifications, Reports & Analytics, Public Status Pages, and Production Hardening).
+> **Current stage:** Stage 10 — External Heartbeat Monitoring (completed Stages 1–10: Foundation, Single-Admin Sanctum Auth, Dashboard UI, Website Management, Automated Monitoring Engine, Queued Email & Telegram Notifications, Reports & Analytics, Public Status Pages, Production Hardening, and External Heartbeat Monitoring).
 
 ## Technology Stack
 
@@ -106,6 +106,7 @@ php artisan route:list # Inspect registered routes
 - [Architecture Guide](docs/ARCHITECTURE.md)
 - [Local Development & Notification Setup Guide](docs/DEVELOPMENT.md)
 - [API Reference](docs/API.md)
+- [External Heartbeat Monitoring Guide](docs/HEARTBEAT_MONITORING.md)
 - [Security Architecture & Audit Report](docs/SECURITY.md)
 - [Production Deployment Guide](docs/PRODUCTION_DEPLOYMENT.md)
 - [Backup & Recovery Guide](docs/BACKUP_AND_RECOVERY.md)

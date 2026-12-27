@@ -92,18 +92,19 @@ class StatusPageStructureController extends Controller
         $service = StatusPageService::query()->create([
             'status_page_id' => $statusPage->id,
             'status_page_group_id' => $group->id,
-            'monitor_id' => (int) $validated['monitor_id'],
+            'monitor_id' => isset($validated['monitor_id']) ? (int) $validated['monitor_id'] : null,
+            'heartbeat_monitor_id' => isset($validated['heartbeat_monitor_id']) ? (int) $validated['heartbeat_monitor_id'] : null,
             'display_name' => PublicTextSanitizer::clean($validated['display_name'] ?? null),
             'description' => PublicTextSanitizer::clean($validated['description'] ?? null),
             'display_order' => $validated['display_order'] ?? $nextOrder,
             'is_visible' => (bool) ($validated['is_visible'] ?? true),
         ]);
 
-        $service->load('monitor');
+        $service->load(['monitor', 'heartbeatMonitor']);
         StatusPageCacheVersion::bump();
 
         return response()->json([
-            'message' => 'Monitor assigned to service group successfully.',
+            'message' => 'Service assigned to status page group successfully.',
             'data' => $service,
         ], Response::HTTP_CREATED);
     }
@@ -141,7 +142,7 @@ class StatusPageStructureController extends Controller
 
         return response()->json([
             'message' => 'Service updated successfully.',
-            'data' => $service->fresh('monitor'),
+            'data' => $service->fresh(['monitor', 'heartbeatMonitor']),
         ]);
     }
 

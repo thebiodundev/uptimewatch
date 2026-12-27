@@ -2,6 +2,14 @@ export { useAuth } from './useAuth'
 export { dashboardOverviewQueryKey, useDashboardOverview } from './useDashboardOverview'
 export { healthQueryKey, useHealthStatus } from './useHealthStatus'
 export {
+  heartbeatsRootQueryKey,
+  useHeartbeat,
+  useHeartbeatEvents,
+  useHeartbeatIncidents,
+  useHeartbeatMutations,
+  useHeartbeats,
+} from './useHeartbeats'
+export {
   checksQueryKey,
   incidentDetailQueryKey,
   incidentsQueryKey,

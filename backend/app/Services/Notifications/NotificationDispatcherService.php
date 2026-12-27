@@ -4,6 +4,7 @@ namespace App\Services\Notifications;
 
 use App\Jobs\SendEmailNotificationJob;
 use App\Jobs\SendTelegramNotificationJob;
+use App\Models\HeartbeatMonitor;
 use App\Models\Incident;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
@@ -92,6 +93,84 @@ class NotificationDispatcherService
         }
     }
 
+    public function dispatchHeartbeatDown(HeartbeatMonitor $heartbeat, Incident $incident): void
+    {
+        $setting = NotificationSetting::current();
+        $reason = $this->formatter->formatReason($incident);
+
+        if ($setting->shouldSendEmailFor(NotificationLog::EVENT_MONITOR_DOWN)) {
+            $this->createAndQueue(
+                channel: NotificationLog::CHANNEL_EMAIL,
+                eventType: NotificationLog::EVENT_MONITOR_DOWN,
+                idempotencyKey: "incident:{$incident->id}:monitor_down:email",
+                recipient: trim((string) $setting->email_recipient),
+                subject: "[UptimeWatch] DOWN: {$heartbeat->name}",
+                message: "Heartbeat monitor {$heartbeat->name} missed its expected heartbeat. {$reason}",
+                setting: $setting,
+                monitorId: null,
+                incidentId: $incident->id,
+                heartbeatMonitorId: $heartbeat->id,
+            );
+        }
+
+        if ($setting->shouldSendTelegramFor(NotificationLog::EVENT_MONITOR_DOWN)) {
+            $chatId = $setting->resolvedTelegramChatId();
+            if ($chatId !== null) {
+                $this->createAndQueue(
+                    channel: NotificationLog::CHANNEL_TELEGRAM,
+                    eventType: NotificationLog::EVENT_MONITOR_DOWN,
+                    idempotencyKey: "incident:{$incident->id}:monitor_down:telegram",
+                    recipient: $chatId,
+                    subject: null,
+                    message: $this->formatter->telegramHeartbeatDownMessage($heartbeat, $incident),
+                    setting: $setting,
+                    monitorId: null,
+                    incidentId: $incident->id,
+                    heartbeatMonitorId: $heartbeat->id,
+                );
+            }
+        }
+    }
+
+    public function dispatchHeartbeatRecovered(HeartbeatMonitor $heartbeat, Incident $incident): void
+    {
+        $setting = NotificationSetting::current();
+        $duration = $this->formatter->formatDuration($incident->durationSeconds());
+
+        if ($setting->shouldSendEmailFor(NotificationLog::EVENT_MONITOR_RECOVERED)) {
+            $this->createAndQueue(
+                channel: NotificationLog::CHANNEL_EMAIL,
+                eventType: NotificationLog::EVENT_MONITOR_RECOVERED,
+                idempotencyKey: "incident:{$incident->id}:monitor_recovered:email",
+                recipient: trim((string) $setting->email_recipient),
+                subject: "[UptimeWatch] RECOVERED: {$heartbeat->name}",
+                message: "Heartbeat monitor {$heartbeat->name} resumed sending heartbeats after {$duration}.",
+                setting: $setting,
+                monitorId: null,
+                incidentId: $incident->id,
+                heartbeatMonitorId: $heartbeat->id,
+            );
+        }
+
+        if ($setting->shouldSendTelegramFor(NotificationLog::EVENT_MONITOR_RECOVERED)) {
+            $chatId = $setting->resolvedTelegramChatId();
+            if ($chatId !== null) {
+                $this->createAndQueue(
+                    channel: NotificationLog::CHANNEL_TELEGRAM,
+                    eventType: NotificationLog::EVENT_MONITOR_RECOVERED,
+                    idempotencyKey: "incident:{$incident->id}:monitor_recovered:telegram",
+                    recipient: $chatId,
+                    subject: null,
+                    message: $this->formatter->telegramHeartbeatRecoveredMessage($heartbeat, $incident),
+                    setting: $setting,
+                    monitorId: null,
+                    incidentId: $incident->id,
+                    heartbeatMonitorId: $heartbeat->id,
+                );
+            }
+        }
+    }
+
     public function dispatchTestEmail(string $recipient, NotificationSetting $setting): NotificationLog
     {
         $log = NotificationLog::query()->create([
@@ -142,6 +221,7 @@ class NotificationDispatcherService
         NotificationSetting $setting,
         ?int $monitorId,
         ?int $incidentId,
+        ?int $heartbeatMonitorId = null,
     ): ?NotificationLog {
         if (NotificationLog::query()->where('idempotency_key', $idempotencyKey)->exists()) {
             return null;
@@ -150,6 +230,7 @@ class NotificationDispatcherService
         try {
             $log = NotificationLog::query()->create([
                 'monitor_id' => $monitorId,
+                'heartbeat_monitor_id' => $heartbeatMonitorId,
                 'incident_id' => $incidentId,
                 'channel' => $channel,
                 'event_type' => $eventType,

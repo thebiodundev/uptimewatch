@@ -2,6 +2,8 @@
 
 namespace App\Services\Reports;
 
+use App\Models\HeartbeatEvent;
+use App\Models\HeartbeatMonitor;
 use App\Models\Incident;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
@@ -42,6 +44,7 @@ class ReportAnalyticsService
                 $sla = $this->buildSlaTracking($monitors, $perMonitorStats, $incidents, $range, $monitor, $slaTargetOverride);
                 $trends = $this->buildTrends($monitorIds, $range);
                 $monitorBreakdown = $this->buildMonitorPerformanceRows($monitors, $perMonitorStats, $incidents, $range, $sla['effective_target_percent']);
+                $heartbeats = $monitor === null ? $this->buildHeartbeatAnalytics($range) : null;
 
                 return [
                     'meta' => $this->buildMeta($range, $monitor),
@@ -68,6 +71,7 @@ class ReportAnalyticsService
                     'sla' => $sla,
                     'trends' => $trends,
                     'monitors' => $monitorBreakdown,
+                    'heartbeats' => $heartbeats,
                 ];
             },
         );
@@ -1175,6 +1179,110 @@ class ReportAnalyticsService
         } catch (\Throwable) {
             return CarbonImmutable::parse($bucketKey, 'UTC');
         }
+    }
+
+    /**
+     * Build dedicated external heartbeat availability & incident summary for the date range.
+     * Uses real HeartbeatEvent and heartbeat Incident records; never fabricates 100% when no heartbeats exist.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildHeartbeatAnalytics(ReportDateRange $range): array
+    {
+        $heartbeats = HeartbeatMonitor::query()->orderBy('name')->get();
+        $hbIds = $heartbeats->pluck('id')->all();
+
+        if ($hbIds === []) {
+            return [
+                'total_monitors' => 0,
+                'active_monitors' => 0,
+                'healthy_monitors' => 0,
+                'down_monitors' => 0,
+                'paused_monitors' => 0,
+                'events_received' => 0,
+                'total_incidents' => 0,
+                'open_incidents' => 0,
+                'resolved_incidents' => 0,
+                'total_downtime_seconds' => 0,
+                'availability_percent' => null,
+                'monitors' => [],
+            ];
+        }
+
+        $eventCounts = HeartbeatEvent::query()
+            ->whereIn('heartbeat_monitor_id', $hbIds)
+            ->whereBetween('received_at', [$range->startUtc, $range->endUtc])
+            ->selectRaw('heartbeat_monitor_id, COUNT(*) as event_count')
+            ->groupBy('heartbeat_monitor_id')
+            ->pluck('event_count', 'heartbeat_monitor_id');
+
+        $hbIncidents = Incident::query()
+            ->whereIn('heartbeat_monitor_id', $hbIds)
+            ->where('started_at', '<=', $range->endUtc)
+            ->where(function (Builder $query) use ($range): void {
+                $query
+                    ->whereNull('resolved_at')
+                    ->orWhere('resolved_at', '>=', $range->startUtc);
+            })
+            ->get();
+
+        $incidentsByHb = $hbIncidents->groupBy('heartbeat_monitor_id');
+        $elapsedSeconds = max(1, $range->elapsedWindowSeconds());
+
+        $totalEvents = 0;
+        $totalDowntimeSeconds = 0;
+        $monitorsWithData = 0;
+        $availabilitySum = 0.0;
+        $rows = [];
+
+        foreach ($heartbeats as $hb) {
+            $events = (int) ($eventCounts[$hb->id] ?? 0);
+            $totalEvents += $events;
+            /** @var Collection<int, Incident> $hbIncs */
+            $hbIncs = $incidentsByHb->get($hb->id, collect());
+            $downtimeSeconds = $this->mergedDowntimeSeconds($hbIncs, $range);
+            $totalDowntimeSeconds += $downtimeSeconds;
+
+            $hasData = $events > 0 || $hbIncs->isNotEmpty();
+            $availability = null;
+            if ($hasData) {
+                $uptimeRatio = max(0.0, min(1.0, ($elapsedSeconds - $downtimeSeconds) / $elapsedSeconds));
+                $availability = round($uptimeRatio * 100, 3);
+                $availabilitySum += $availability;
+                $monitorsWithData++;
+            }
+
+            $rows[] = [
+                'id' => $hb->id,
+                'name' => $hb->name,
+                'is_active' => $hb->is_active,
+                'current_status' => $hb->current_status,
+                'expected_interval_minutes' => $hb->expected_interval_minutes,
+                'grace_period_minutes' => $hb->grace_period_minutes,
+                'events_received' => $events,
+                'incident_count' => $hbIncs->count(),
+                'downtime_seconds' => $downtimeSeconds,
+                'availability_percent' => $availability,
+                'last_heartbeat_at' => $hb->last_heartbeat_at?->utc()->toISOString(),
+            ];
+        }
+
+        return [
+            'total_monitors' => $heartbeats->count(),
+            'active_monitors' => $heartbeats->where('is_active', true)->count(),
+            'healthy_monitors' => $heartbeats->where('is_active', true)->where('current_status', HeartbeatMonitor::STATUS_UP)->count(),
+            'down_monitors' => $heartbeats->where('is_active', true)->where('current_status', HeartbeatMonitor::STATUS_DOWN)->count(),
+            'paused_monitors' => $heartbeats->where('is_active', false)->count(),
+            'events_received' => $totalEvents,
+            'total_incidents' => $hbIncidents->count(),
+            'open_incidents' => $hbIncidents->where('status', Incident::STATUS_OPEN)->count(),
+            'resolved_incidents' => $hbIncidents->where('status', Incident::STATUS_RESOLVED)->count(),
+            'total_downtime_seconds' => $totalDowntimeSeconds,
+            'availability_percent' => $monitorsWithData > 0
+                ? round($availabilitySum / $monitorsWithData, 3)
+                : null,
+            'monitors' => $rows,
+        ];
     }
 
     /**

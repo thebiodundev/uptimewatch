@@ -103,11 +103,13 @@ cd backend
 php artisan queue:work database --sleep=3 --tries=3 --backoff=10 --timeout=60
 ```
 
-**Terminal 4 — Laravel Scheduler (runs `uptimewatch:dispatch-checks` every minute)**
+**Terminal 4 — Laravel Scheduler (runs `uptimewatch:dispatch-checks` and `uptimewatch:check-heartbeats` every minute)**
 ```bash
 cd backend
 php artisan schedule:work
 ```
+
+See [docs/HEARTBEAT_MONITORING.md](HEARTBEAT_MONITORING.md) for external cron, PHP, Laravel, Node.js, and Python heartbeat integration examples.
 
 > **Important:** Whenever you change mail or Telegram environment variables in `backend/.env`, run `php artisan config:clear` and restart the queue worker (`php artisan queue:restart` or Ctrl+C and re-run `queue:work`). Queue workers hold configuration in memory across jobs.
 

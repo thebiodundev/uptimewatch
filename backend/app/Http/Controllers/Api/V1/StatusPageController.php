@@ -31,7 +31,7 @@ class StatusPageController extends Controller
             ->withCount('services')
             ->with([
                 'groups' => static fn ($q) => $q->where('is_visible', true)->with([
-                    'services' => static fn ($sq) => $sq->where('is_visible', true)->with('monitor'),
+                    'services' => static fn ($sq) => $sq->where('is_visible', true)->with(['monitor', 'heartbeatMonitor']),
                 ]),
                 'maintenanceWindows' => static fn ($q) => $q
                     ->where('is_public', true)
@@ -77,7 +77,7 @@ class StatusPageController extends Controller
         $page = StatusPage::query()->create($request->statusPageAttributes());
         StatusPageCacheVersion::bump();
 
-        $page->load(['groups.services.monitor']);
+        $page->load(['groups.services.monitor', 'groups.services.heartbeatMonitor']);
         $data = StatusPageResource::make($page)->resolve();
         $data['overall'] = $this->publicService->computeOverallForAdmin($page);
 
@@ -89,7 +89,7 @@ class StatusPageController extends Controller
 
     public function show(StatusPage $statusPage): JsonResponse
     {
-        $statusPage->load(['groups.services.monitor']);
+        $statusPage->load(['groups.services.monitor', 'groups.services.heartbeatMonitor']);
         $statusPage->loadCount('services');
 
         $data = StatusPageResource::make($statusPage)->resolve();
@@ -105,7 +105,7 @@ class StatusPageController extends Controller
         $statusPage->update($request->statusPageAttributes());
         StatusPageCacheVersion::bump();
 
-        $statusPage->refresh()->load(['groups.services.monitor']);
+        $statusPage->refresh()->load(['groups.services.monitor', 'groups.services.heartbeatMonitor']);
         $statusPage->loadCount('services');
 
         $data = StatusPageResource::make($statusPage)->resolve();

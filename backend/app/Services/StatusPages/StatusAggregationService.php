@@ -2,6 +2,7 @@
 
 namespace App\Services\StatusPages;
 
+use App\Models\HeartbeatMonitor;
 use App\Models\Monitor;
 
 class StatusAggregationService
@@ -71,6 +72,56 @@ class StatusAggregationService
             return [
                 'status' => self::STATUS_DEGRADED,
                 'label' => 'Degraded Performance',
+            ];
+        }
+
+        return [
+            'status' => self::STATUS_OPERATIONAL,
+            'label' => 'Operational',
+        ];
+    }
+
+    /**
+     * Evaluate an external heartbeat monitor assigned to a public status page.
+     *
+     * Rules:
+     * 1. Active public maintenance -> Maintenance
+     * 2. Paused heartbeat monitor -> Paused
+     * 3. Never received a heartbeat yet (pending / null last_heartbeat_at) -> No Data Yet
+     * 4. Missed heartbeat (down) -> Major Outage
+     * 5. Receiving heartbeats on schedule (up) -> Operational
+     *
+     * @return array{status: string, label: string}
+     */
+    public function evaluateHeartbeatService(
+        HeartbeatMonitor $heartbeat,
+        bool $underMaintenance = false,
+    ): array {
+        if ($underMaintenance) {
+            return [
+                'status' => self::STATUS_MAINTENANCE,
+                'label' => 'Maintenance',
+            ];
+        }
+
+        if (! $heartbeat->is_active) {
+            return [
+                'status' => self::STATUS_PAUSED,
+                'label' => 'Monitoring Paused',
+            ];
+        }
+
+        if ($heartbeat->last_heartbeat_at === null || $heartbeat->current_status === HeartbeatMonitor::STATUS_PENDING) {
+            return [
+                'status' => self::STATUS_NO_DATA,
+                'label' => 'No Data Yet',
+            ];
+        }
+
+        if ($heartbeat->current_status === HeartbeatMonitor::STATUS_DOWN) {
+            return [
+                'status' => self::STATUS_MAJOR_OUTAGE,
+                'label' => 'Major Outage',
             ];
         }
 

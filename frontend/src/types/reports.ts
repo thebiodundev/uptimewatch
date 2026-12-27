@@ -215,6 +215,35 @@ export interface ReportMonitorPerformanceRow {
   last_checked_at: string | null
 }
 
+export interface ReportHeartbeatMonitorRow {
+  id: number
+  name: string
+  is_active: boolean
+  current_status: string
+  expected_interval_minutes: number
+  grace_period_minutes: number
+  events_received: number
+  incident_count: number
+  downtime_seconds: number
+  availability_percent: number | null
+  last_heartbeat_at: string | null
+}
+
+export interface ReportHeartbeatsAnalytics {
+  total_monitors: number
+  active_monitors: number
+  healthy_monitors: number
+  down_monitors: number
+  paused_monitors: number
+  events_received: number
+  total_incidents: number
+  open_incidents: number
+  resolved_incidents: number
+  total_downtime_seconds: number
+  availability_percent: number | null
+  monitors: ReportHeartbeatMonitorRow[]
+}
+
 export interface ReportOverviewData {
   meta: ReportMeta
   summary: ReportSummaryMetrics
@@ -231,6 +260,7 @@ export interface ReportOverviewData {
   sla: ReportSlaTracking
   trends: ReportTrends
   monitors: ReportMonitorPerformanceRow[]
+  heartbeats?: ReportHeartbeatsAnalytics | null
 }
 
 export interface ReportOverviewResponse {

@@ -23,10 +23,21 @@ class StoreStatusPageServiceRequest extends FormRequest
 
         return [
             'monitor_id' => [
-                'required',
+                'nullable',
+                'required_without:heartbeat_monitor_id',
+                'prohibits:heartbeat_monitor_id',
                 'integer',
                 Rule::exists('monitors', 'id')->whereNull('deleted_at'),
                 Rule::unique('status_page_services', 'monitor_id')
+                    ->where('status_page_id', $page?->id ?? 0),
+            ],
+            'heartbeat_monitor_id' => [
+                'nullable',
+                'required_without:monitor_id',
+                'prohibits:monitor_id',
+                'integer',
+                Rule::exists('heartbeat_monitors', 'id')->whereNull('deleted_at'),
+                Rule::unique('status_page_services', 'heartbeat_monitor_id')
                     ->where('status_page_id', $page?->id ?? 0),
             ],
             'display_name' => ['nullable', 'string', 'max:120'],

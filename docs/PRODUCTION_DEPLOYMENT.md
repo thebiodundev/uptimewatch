@@ -95,6 +95,15 @@ server {
     root /var/www/uptimewatch/frontend/dist;
     index index.html;
 
+    # Disable access logging on opaque heartbeat tokens so secrets are never written to plain-text logs
+    location ^~ /api/v1/heartbeat/ {
+        access_log off;
+        try_files $uri /index.php?$query_string;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /var/www/uptimewatch/backend/public/index.php;
+    }
+
     # Proxy Laravel API & Sanctum CSRF routes
     location ~ ^/(api|sanctum)/ {
         try_files $uri /index.php?$query_string;

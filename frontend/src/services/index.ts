@@ -1,6 +1,18 @@
 export { fetchCsrfCookie, fetchCurrentUser, loginAdmin, logoutAdmin } from './authService'
 export { fetchHealthStatus } from './healthService'
 export {
+  createHeartbeat,
+  deleteHeartbeat,
+  fetchHeartbeat,
+  fetchHeartbeatEvents,
+  fetchHeartbeatIncidents,
+  fetchHeartbeats,
+  pauseHeartbeat,
+  regenerateHeartbeatToken,
+  resumeHeartbeat,
+  updateHeartbeat,
+} from './heartbeatService'
+export {
   createMonitor,
   deleteMonitor,
   fetchAllChecks,

@@ -1,6 +1,6 @@
 # UptimeWatch Architecture
 
-This document describes the architecture of **UptimeWatch** through **Stage 9** (Foundation, Single-Admin Authentication, Dashboard UI, Website Management, Automated Monitoring Engine, Email & Telegram Notifications, Reports & Analytics, Public Status Pages, and Production Hardening & Reliability).
+This document describes the architecture of **UptimeWatch** through **Stage 10** (Foundation, Single-Admin Authentication, Dashboard UI, Website Management, Automated Monitoring Engine, Email & Telegram Notifications, Reports & Analytics, Public Status Pages, Production Hardening & Reliability, and External Heartbeat Monitoring).
 
 ## High-Level Topology
 
@@ -15,7 +15,7 @@ Laravel 13 API (http://127.0.0.1:8000)
   │
   ├─ Versioned REST endpoints (/api/v1/*) protected by Laravel Sanctum
   ├─ MySQL database (`uptimewatch`)
-  ├─ Laravel Scheduler (`uptimewatch:dispatch-checks` every minute)
+  ├─ Laravel Scheduler (`uptimewatch:dispatch-checks` & `uptimewatch:check-heartbeats` every minute)
   └─ Laravel Database Queue Worker (`php artisan queue:work database`)
        ├─ CheckMonitorJob (SSRF-safe HTTP probing + incident state machine)
        ├─ SendEmailNotificationJob (Laravel Mail / SMTP)
@@ -72,7 +72,11 @@ The backend preserves the standard Laravel 13 directory layout in `backend/`.
 - Stage 5: `monitor_checks` (time-series probe outcomes), `incidents` (outage windows with `started_at`/`resolved_at`), and live status columns on `monitors` (`current_status`, `last_checked_at`, `next_check_at`, `consecutive_failures`, `last_response_time_ms`, `last_http_status`, `last_error`).
 - Stage 6:
   - `notification_settings`: singleton configuration (`singleton_key = 'global'`) storing channel toggles, email recipient, Telegram chat ID, DOWN/RECOVERY preferences, and retry policy (`max_retry_attempts`, `retry_backoff_seconds`). Never stores SMTP passwords or Telegram bot tokens.
-  - `notification_logs`: full audit trail (`monitor_id`, `incident_id`, `channel`, `event_type`, unique `idempotency_key`, `recipient`, `subject`, `message`, `status`, sanitized `provider_response`, sanitized `error_message`, `attempts`, `sent_at`).
+  - `notification_logs`: full audit trail (`monitor_id`, `heartbeat_monitor_id`, `incident_id`, `channel`, `event_type`, unique `idempotency_key`, `recipient`, `subject`, `message`, `status`, sanitized `provider_response`, sanitized `error_message`, `attempts`, `sent_at`).
+- Stage 10:
+  - `heartbeat_monitors`: soft-deletable external push monitors storing `public_id`, SHA-256 `token_hash` (hidden), masked `token_prefix`, `expected_interval_minutes`, `grace_period_minutes`, `is_active`, `current_status` (`pending`/`up`/`down`), `last_heartbeat_at`, `next_expected_at`, and `last_incident_at`.
+  - `heartbeat_events`: incoming heartbeat audit history (`heartbeat_monitor_id`, `received_at`, sanitized `user_agent`, and bounded optional `metadata`).
+  - `incidents` extended with `source_type` (`website` | `heartbeat`) and nullable `heartbeat_monitor_id`; `status_page_services` extended with nullable `heartbeat_monitor_id` so heartbeat monitors can appear on public status pages without leaking tokens.
 
 ---
 

@@ -29,6 +29,7 @@ import {
   Spinner,
 } from '../components/ui'
 import {
+  useHeartbeats,
   useIncidents,
   useMaintenanceWindows,
   useMonitors,
@@ -68,6 +69,7 @@ export function StatusPageManagePage() {
 
   const pageQuery = useStatusPage(pageId)
   const monitorsQuery = useMonitors({ page: 1, perPage: 50, status: 'all' })
+  const heartbeatsQuery = useHeartbeats({ page: 1, perPage: 50, status: 'all' })
   const maintenanceQuery = useMaintenanceWindows(pageId)
   const incidentsQuery = useIncidents({ page: 1, perPage: 30 })
   const mutations = useStatusPageMutations()
@@ -75,10 +77,22 @@ export function StatusPageManagePage() {
   const statusPage = pageQuery.data?.data
   const groups = statusPage?.groups ?? []
   const allServices = groups.flatMap((group) => group.services)
-  const assignedMonitorIds = new Set(allServices.map((svc) => svc.monitor_id))
+  const assignedMonitorIds = new Set(
+    allServices.map((svc) => svc.monitor_id).filter((v): v is number => v !== null),
+  )
+  const assignedHeartbeatIds = new Set(
+    allServices
+      .map((svc) => svc.heartbeat_monitor_id ?? null)
+      .filter((v): v is number => v !== null),
+  )
   const availableMonitors = (monitorsQuery.data?.data ?? []).filter(
     (m) => !assignedMonitorIds.has(m.id),
   )
+  const availableHeartbeats = (heartbeatsQuery.data?.data ?? []).filter(
+    (hb) => !assignedHeartbeatIds.has(hb.id),
+  )
+  const hasAssignableTargets =
+    availableMonitors.length > 0 || availableHeartbeats.length > 0
 
   // Branding form state
   const [name, setName] = useState('')
@@ -273,8 +287,17 @@ export function StatusPageManagePage() {
     event.preventDefault()
     if (!statusPage) return
     const targetGroupId = Number(assignGroupId || groups[0]?.id)
-    const monitorId = Number(assignMonitorId || availableMonitors[0]?.id)
-    if (!targetGroupId || !monitorId) return
+    const defaultSelection = availableMonitors[0]
+      ? `monitor:${availableMonitors[0].id}`
+      : availableHeartbeats[0]
+        ? `heartbeat:${availableHeartbeats[0].id}`
+        : ''
+    const selection = assignMonitorId || defaultSelection
+    if (!targetGroupId || !selection) return
+
+    const [kind, rawId] = selection.split(':')
+    const numericId = Number(rawId)
+    if (!numericId) return
 
     setFeedback(null)
     try {
@@ -282,7 +305,9 @@ export function StatusPageManagePage() {
         statusPageId: statusPage.id,
         groupId: targetGroupId,
         payload: {
-          monitor_id: monitorId,
+          ...(kind === 'heartbeat'
+            ? { heartbeat_monitor_id: numericId }
+            : { monitor_id: numericId }),
           display_name: assignDisplayName.trim() || null,
           is_visible: true,
         },
@@ -423,9 +448,12 @@ export function StatusPageManagePage() {
     }
   }
 
-  // Filter incidents to monitors assigned to this status page
-  const pageIncidents = (incidentsQuery.data?.data ?? []).filter((inc) =>
-    assignedMonitorIds.has(inc.monitor_id),
+  // Filter incidents to website or heartbeat monitors assigned to this status page
+  const pageIncidents = (incidentsQuery.data?.data ?? []).filter(
+    (inc) =>
+      (inc.monitor_id !== null && assignedMonitorIds.has(inc.monitor_id)) ||
+      (inc.heartbeat_monitor_id != null &&
+        assignedHeartbeatIds.has(inc.heartbeat_monitor_id)),
   )
 
   return (
@@ -596,19 +624,24 @@ export function StatusPageManagePage() {
 
             <Card className="p-5">
               <h2 className="text-sm font-semibold text-text-primary">
-                Assign Monitor to Group
+                Assign Monitor or Heartbeat to Group
               </h2>
               {groups.length === 0 ? (
                 <p className="mt-2 text-xs text-text-muted">
-                  Create a service group first before assigning monitors.
+                  Create a service group first before assigning monitors or heartbeats.
                 </p>
-              ) : availableMonitors.length === 0 ? (
+              ) : !hasAssignableTargets ? (
                 <p className="mt-2 text-xs text-text-muted">
-                  All existing monitors are already assigned (or create monitors on the{' '}
+                  All existing monitors and heartbeats are already assigned (or create new
+                  ones on the{' '}
                   <Link to="/monitors" className="text-accent underline">
-                    Monitors page
-                  </Link>
-                  ).
+                    Monitors
+                  </Link>{' '}
+                  or{' '}
+                  <Link to="/heartbeats" className="text-accent underline">
+                    Heartbeats
+                  </Link>{' '}
+                  pages).
                 </p>
               ) : (
                 <form
@@ -631,15 +664,38 @@ export function StatusPageManagePage() {
 
                     <select
                       aria-label="Select monitor to assign"
-                      value={assignMonitorId || String(availableMonitors[0]?.id ?? '')}
+                      value={
+                        assignMonitorId ||
+                        (availableMonitors[0]
+                          ? `monitor:${availableMonitors[0].id}`
+                          : availableHeartbeats[0]
+                            ? `heartbeat:${availableHeartbeats[0].id}`
+                            : '')
+                      }
                       onChange={(event) => setAssignMonitorId(event.target.value)}
                       className="h-9 rounded-lg border border-border bg-bg-subtle px-2.5 text-xs text-text-primary"
                     >
-                      {availableMonitors.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
+                      {availableMonitors.length > 0 && (
+                        <optgroup label="Website Monitors">
+                          {availableMonitors.map((m) => (
+                            <option key={`monitor-${m.id}`} value={`monitor:${m.id}`}>
+                              {m.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {availableHeartbeats.length > 0 && (
+                        <optgroup label="External Heartbeats">
+                          {availableHeartbeats.map((hb) => (
+                            <option
+                              key={`heartbeat-${hb.id}`}
+                              value={`heartbeat:${hb.id}`}
+                            >
+                              {hb.name} (Heartbeat)
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
                     </select>
                   </div>
 
@@ -746,6 +802,12 @@ export function StatusPageManagePage() {
                               <p className="text-xs text-text-muted">
                                 Monitor: {svc.monitor.name} (private URL never exposed
                                 publicly)
+                              </p>
+                            )}
+                            {svc.heartbeat_monitor && (
+                              <p className="text-xs text-text-muted">
+                                External Heartbeat: {svc.heartbeat_monitor.name} (secret
+                                token never exposed publicly)
                               </p>
                             )}
                           </div>
@@ -1058,15 +1120,23 @@ export function StatusPageManagePage() {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <select
                     aria-label="Affected service monitor"
-                    value={incMonitorId || String(allServices[0]?.monitor_id ?? '')}
+                    value={
+                      incMonitorId ||
+                      String(
+                        allServices.find((svc) => svc.monitor_id !== null)?.monitor_id ??
+                          '',
+                      )
+                    }
                     onChange={(event) => setIncMonitorId(event.target.value)}
                     className="h-9 rounded-lg border border-border bg-bg-subtle px-2.5 text-xs text-text-primary"
                   >
-                    {allServices.map((svc) => (
-                      <option key={svc.id} value={svc.monitor_id}>
-                        {svc.public_name}
-                      </option>
-                    ))}
+                    {allServices
+                      .filter((svc) => svc.monitor_id !== null)
+                      .map((svc) => (
+                        <option key={svc.id} value={svc.monitor_id ?? ''}>
+                          {svc.public_name}
+                        </option>
+                      ))}
                   </select>
 
                   <input

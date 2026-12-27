@@ -61,7 +61,7 @@ class SendEmailNotificationJob implements ShouldQueue
     {
         $log = DB::transaction(function (): ?NotificationLog {
             $locked = NotificationLog::query()
-                ->with(['monitor', 'incident'])
+                ->with(['monitor', 'heartbeatMonitor', 'incident'])
                 ->whereKey($this->notificationLogId)
                 ->lockForUpdate()
                 ->first();
@@ -74,7 +74,7 @@ class SendEmailNotificationJob implements ShouldQueue
                 'attempts' => $locked->attempts + 1,
             ]);
 
-            return $locked->fresh(['monitor', 'incident']);
+            return $locked->fresh(['monitor', 'heartbeatMonitor', 'incident']);
         });
 
         if ($log === null) {
@@ -143,19 +143,24 @@ class SendEmailNotificationJob implements ShouldQueue
         }
 
         $monitor = $log->monitor;
+        $heartbeat = $log->heartbeatMonitor;
         $incident = $log->incident;
 
-        if ($monitor === null || $incident === null) {
+        if (($monitor === null && $heartbeat === null) || $incident === null) {
             return new TestNotificationMail(
                 sentAt: $formatter->formatTimestamp(now()),
                 dashboardUrl: $formatter->dashboardHomeUrl(),
             );
         }
 
+        $targetName = $monitor?->name ?? $heartbeat->name;
+        $targetUrl = $monitor?->url
+            ?? "External Heartbeat (every {$heartbeat->expected_interval_minutes}m + {$heartbeat->grace_period_minutes}m grace)";
+
         if ($log->event_type === NotificationLog::EVENT_MONITOR_RECOVERED) {
             return new MonitorRecoveredMail(
-                monitorName: $monitor->name,
-                monitorUrl: $monitor->url,
+                monitorName: $targetName,
+                monitorUrl: $targetUrl,
                 incidentId: $incident->id,
                 outageDuration: $formatter->formatDuration($incident->durationSeconds()),
                 recoveredAt: $formatter->formatTimestamp($incident->resolved_at ?? now()),
@@ -164,8 +169,8 @@ class SendEmailNotificationJob implements ShouldQueue
         }
 
         return new MonitorDownMail(
-            monitorName: $monitor->name,
-            monitorUrl: $monitor->url,
+            monitorName: $targetName,
+            monitorUrl: $targetUrl,
             incidentId: $incident->id,
             reason: $formatter->formatReason($incident),
             startedAt: $formatter->formatTimestamp($incident->started_at),

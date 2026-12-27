@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, ExternalLink, Globe } from 'lucide-react'
+import { ArrowLeft, Clock, ExternalLink, Globe, HeartPulse } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { Badge, Card, ErrorState, Skeleton } from '../components/ui'
 import { useIncidentDetail } from '../hooks'
@@ -57,6 +57,9 @@ export function IncidentDetailPage() {
                   <Badge tone={incident.status === 'open' ? 'error' : 'ok'} showDot>
                     {incident.status === 'open' ? 'Open Incident' : 'Resolved'}
                   </Badge>
+                  {incident.source_type === 'heartbeat' && (
+                    <Badge tone="neutral">Heartbeat Monitor</Badge>
+                  )}
                   <span className="font-mono text-xs text-text-muted">
                     Incident #{incident.id}
                   </span>
@@ -84,6 +87,22 @@ export function IncidentDetailPage() {
                     <span className="truncate">{incident.monitor.url}</span>
                     <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                   </a>
+                </div>
+              )}
+
+              {incident.heartbeat_monitor && (
+                <div className="rounded-xl border border-border bg-bg-subtle px-3.5 py-2.5 text-xs">
+                  <p className="inline-flex items-center gap-1.5 font-semibold text-text-primary">
+                    <HeartPulse className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                    {incident.heartbeat_monitor.name}
+                  </p>
+                  <Link
+                    to={`/heartbeats/${incident.heartbeat_monitor.id}`}
+                    className="mt-1 flex items-center gap-1 font-mono text-accent hover:text-accent-hover"
+                  >
+                    <span>View Heartbeat Monitor</span>
+                    <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  </Link>
                 </div>
               )}
             </div>
@@ -131,7 +150,9 @@ export function IncidentDetailPage() {
 
             {checks.length === 0 ? (
               <p className="px-5 py-6 text-sm text-text-secondary">
-                No check logs recorded for this incident window.
+                {incident.source_type === 'heartbeat'
+                  ? 'External heartbeat incidents are driven by missed push pings rather than outbound HTTP checks.'
+                  : 'No check logs recorded for this incident window.'}
               </p>
             ) : (
               <div className="overflow-x-auto">

@@ -36,10 +36,18 @@ class PublicStatusPageService
                 $now = CarbonImmutable::now('UTC');
                 $groups = $this->loadVisibleGroupsWithServices($page);
                 $visibleServices = $groups->flatMap(static fn (StatusPageGroup $g) => $g->services)->values();
-                $visibleMonitorIds = $visibleServices->pluck('monitor_id')->unique()->values()->all();
+                $visibleMonitorIds = $visibleServices->pluck('monitor_id')->filter()->unique()->values()->all();
+                $visibleHeartbeatIds = $visibleServices->pluck('heartbeat_monitor_id')->filter()->unique()->values()->all();
                 $serviceNameByMonitor = [];
+                $serviceNameByHeartbeat = [];
                 foreach ($visibleServices as $service) {
-                    $serviceNameByMonitor[$service->monitor_id] = PublicTextSanitizer::cleanRequired($service->publicName(), 'Service');
+                    $cleanName = PublicTextSanitizer::cleanRequired($service->publicName(), 'Service');
+                    if ($service->monitor_id !== null) {
+                        $serviceNameByMonitor[$service->monitor_id] = $cleanName;
+                    }
+                    if ($service->heartbeat_monitor_id !== null) {
+                        $serviceNameByHeartbeat[$service->heartbeat_monitor_id] = $cleanName;
+                    }
                 }
 
                 // Active public maintenance windows
@@ -78,28 +86,47 @@ class PublicStatusPageService
                     $formattedServices = [];
 
                     foreach ($group->services as $service) {
-                        if ($service->monitor === null) {
-                            continue;
-                        }
-
                         $underMaint = $hasGlobalActiveMaintenance || isset($servicesUnderMaintenance[$service->id]);
-                        $evaluated = $this->aggregator->evaluateService($service->monitor, $underMaint);
-                        $allEvaluatedStatuses[] = $evaluated['status'];
 
-                        if ($service->monitor->last_checked_at !== null) {
-                            if ($latestCheckedAt === null || $service->monitor->last_checked_at->greaterThan($latestCheckedAt)) {
-                                $latestCheckedAt = $service->monitor->last_checked_at;
+                        if ($service->monitor !== null) {
+                            $evaluated = $this->aggregator->evaluateService($service->monitor, $underMaint);
+                            $allEvaluatedStatuses[] = $evaluated['status'];
+
+                            if ($service->monitor->last_checked_at !== null) {
+                                if ($latestCheckedAt === null || $service->monitor->last_checked_at->greaterThan($latestCheckedAt)) {
+                                    $latestCheckedAt = $service->monitor->last_checked_at;
+                                }
                             }
-                        }
 
-                        $formattedServices[] = [
-                            'id' => $service->id,
-                            'name' => PublicTextSanitizer::cleanRequired($service->publicName(), 'Service'),
-                            'description' => PublicTextSanitizer::clean($service->description),
-                            'status' => $evaluated['status'],
-                            'status_label' => $evaluated['label'],
-                            'last_checked_at' => $service->monitor->last_checked_at?->utc()->toISOString(),
-                        ];
+                            $formattedServices[] = [
+                                'id' => $service->id,
+                                'service_type' => 'website',
+                                'name' => PublicTextSanitizer::cleanRequired($service->publicName(), 'Service'),
+                                'description' => PublicTextSanitizer::clean($service->description),
+                                'status' => $evaluated['status'],
+                                'status_label' => $evaluated['label'],
+                                'last_checked_at' => $service->monitor->last_checked_at?->utc()->toISOString(),
+                            ];
+                        } elseif ($service->heartbeatMonitor !== null) {
+                            $evaluated = $this->aggregator->evaluateHeartbeatService($service->heartbeatMonitor, $underMaint);
+                            $allEvaluatedStatuses[] = $evaluated['status'];
+
+                            if ($service->heartbeatMonitor->last_heartbeat_at !== null) {
+                                if ($latestCheckedAt === null || $service->heartbeatMonitor->last_heartbeat_at->greaterThan($latestCheckedAt)) {
+                                    $latestCheckedAt = $service->heartbeatMonitor->last_heartbeat_at;
+                                }
+                            }
+
+                            $formattedServices[] = [
+                                'id' => $service->id,
+                                'service_type' => 'heartbeat',
+                                'name' => PublicTextSanitizer::cleanRequired($service->publicName(), 'Service'),
+                                'description' => PublicTextSanitizer::clean($service->description),
+                                'status' => $evaluated['status'],
+                                'status_label' => $evaluated['label'],
+                                'last_checked_at' => $service->heartbeatMonitor->last_heartbeat_at?->utc()->toISOString(),
+                            ];
+                        }
                     }
 
                     if ($formattedServices !== []) {
@@ -114,18 +141,25 @@ class PublicStatusPageService
 
                 $overall = $this->aggregator->aggregateOverall($allEvaluatedStatuses, $activeMaintenances->isNotEmpty());
 
-                // Active public incidents scoped strictly to assigned visible monitors
-                $activeIncidents = $visibleMonitorIds === []
+                // Active public incidents scoped strictly to assigned visible website & heartbeat monitors
+                $activeIncidents = ($visibleMonitorIds === [] && $visibleHeartbeatIds === [])
                     ? []
                     : Incident::query()
-                        ->whereIn('monitor_id', $visibleMonitorIds)
+                        ->where(static function ($q) use ($visibleMonitorIds, $visibleHeartbeatIds): void {
+                            if ($visibleMonitorIds !== []) {
+                                $q->whereIn('monitor_id', $visibleMonitorIds);
+                            }
+                            if ($visibleHeartbeatIds !== []) {
+                                $q->orWhereIn('heartbeat_monitor_id', $visibleHeartbeatIds);
+                            }
+                        })
                         ->where('is_public', true)
                         ->where('status', Incident::STATUS_OPEN)
                         ->with('publicUpdates')
                         ->latest('started_at')
                         ->limit(20)
                         ->get()
-                        ->map(fn (Incident $incident): array => $this->formatPublicIncident($incident, $serviceNameByMonitor))
+                        ->map(fn (Incident $incident): array => $this->formatPublicIncident($incident, $serviceNameByMonitor, $serviceNameByHeartbeat))
                         ->values()
                         ->all();
 
@@ -187,7 +221,7 @@ class PublicStatusPageService
 
                 $groups = $this->loadVisibleGroupsWithServices($page);
                 $visibleServices = $groups->flatMap(static fn (StatusPageGroup $g) => $g->services)->values();
-                $monitorIds = $visibleServices->pluck('monitor_id')->unique()->values()->all();
+                $monitorIds = $visibleServices->pluck('monitor_id')->filter()->unique()->values()->all();
 
                 $dateKeys = [];
                 for ($i = 0; $i < $validDays; $i++) {
@@ -310,14 +344,22 @@ class PublicStatusPageService
             function () use ($page, $safePage, $safePerPage): array {
                 $groups = $this->loadVisibleGroupsWithServices($page);
                 $visibleServices = $groups->flatMap(static fn (StatusPageGroup $g) => $g->services)->values();
-                $monitorIds = $visibleServices->pluck('monitor_id')->unique()->values()->all();
+                $monitorIds = $visibleServices->pluck('monitor_id')->filter()->unique()->values()->all();
+                $heartbeatIds = $visibleServices->pluck('heartbeat_monitor_id')->filter()->unique()->values()->all();
 
                 $serviceNameByMonitor = [];
+                $serviceNameByHeartbeat = [];
                 foreach ($visibleServices as $service) {
-                    $serviceNameByMonitor[$service->monitor_id] = PublicTextSanitizer::cleanRequired($service->publicName(), 'Service');
+                    $cleanName = PublicTextSanitizer::cleanRequired($service->publicName(), 'Service');
+                    if ($service->monitor_id !== null) {
+                        $serviceNameByMonitor[$service->monitor_id] = $cleanName;
+                    }
+                    if ($service->heartbeat_monitor_id !== null) {
+                        $serviceNameByHeartbeat[$service->heartbeat_monitor_id] = $cleanName;
+                    }
                 }
 
-                if ($monitorIds === []) {
+                if ($monitorIds === [] && $heartbeatIds === []) {
                     return [
                         'data' => [],
                         'meta' => [
@@ -332,7 +374,14 @@ class PublicStatusPageService
                 }
 
                 $paginator = Incident::query()
-                    ->whereIn('monitor_id', $monitorIds)
+                    ->where(static function ($q) use ($monitorIds, $heartbeatIds): void {
+                        if ($monitorIds !== []) {
+                            $q->whereIn('monitor_id', $monitorIds);
+                        }
+                        if ($heartbeatIds !== []) {
+                            $q->orWhereIn('heartbeat_monitor_id', $heartbeatIds);
+                        }
+                    })
                     ->where('is_public', true)
                     ->with('publicUpdates')
                     ->latest('started_at')
@@ -340,7 +389,7 @@ class PublicStatusPageService
                     ->paginate($safePerPage, ['*'], 'page', $safePage);
 
                 $items = collect($paginator->items())
-                    ->map(fn (Incident $incident): array => $this->formatPublicIncident($incident, $serviceNameByMonitor))
+                    ->map(fn (Incident $incident): array => $this->formatPublicIncident($incident, $serviceNameByMonitor, $serviceNameByHeartbeat))
                     ->values()
                     ->all();
 
@@ -376,7 +425,7 @@ class PublicStatusPageService
                 $windows = $page->maintenanceWindows()
                     ->where('is_public', true)
                     ->where('status', '!=', MaintenanceWindow::STATUS_CANCELLED)
-                    ->with('services.monitor')
+                    ->with(['services.monitor', 'services.heartbeatMonitor'])
                     ->get();
 
                 $upcoming = [];
@@ -448,11 +497,12 @@ class PublicStatusPageService
 
         $statuses = [];
         foreach ($visibleServices as $service) {
-            if ($service->monitor === null) {
-                continue;
-            }
             $underMaint = $hasGlobalMaint || isset($servicesUnderMaintenance[$service->id]);
-            $statuses[] = $this->aggregator->evaluateService($service->monitor, $underMaint)['status'];
+            if ($service->monitor !== null) {
+                $statuses[] = $this->aggregator->evaluateService($service->monitor, $underMaint)['status'];
+            } elseif ($service->heartbeatMonitor !== null) {
+                $statuses[] = $this->aggregator->evaluateHeartbeatService($service->heartbeatMonitor, $underMaint)['status'];
+            }
         }
 
         return $this->aggregator->aggregateOverall($statuses, $activeMaintenances->isNotEmpty());
@@ -469,8 +519,10 @@ class PublicStatusPageService
                 'services' => static function ($query): void {
                     $query
                         ->where('is_visible', true)
-                        ->whereHas('monitor')
-                        ->with('monitor')
+                        ->where(static function ($sub): void {
+                            $sub->whereHas('monitor')->orWhereHas('heartbeatMonitor');
+                        })
+                        ->with(['monitor', 'heartbeatMonitor'])
                         ->orderBy('display_order')
                         ->orderBy('id');
                 },
@@ -479,14 +531,20 @@ class PublicStatusPageService
     }
 
     /**
-     * Strictly sanitized public incident DTO — NEVER exposes internal error messages or private URLs.
+     * Strictly sanitized public incident DTO — NEVER exposes internal error messages, private URLs, or heartbeat tokens.
      *
      * @param  array<int, string>  $serviceNameByMonitor
+     * @param  array<int, string>  $serviceNameByHeartbeat
      * @return array<string, mixed>
      */
-    private function formatPublicIncident(Incident $incident, array $serviceNameByMonitor): array
-    {
-        $serviceName = $serviceNameByMonitor[$incident->monitor_id] ?? 'Monitored Service';
+    private function formatPublicIncident(
+        Incident $incident,
+        array $serviceNameByMonitor,
+        array $serviceNameByHeartbeat = [],
+    ): array {
+        $serviceName = ($incident->monitor_id !== null ? ($serviceNameByMonitor[$incident->monitor_id] ?? null) : null)
+            ?? ($incident->heartbeat_monitor_id !== null ? ($serviceNameByHeartbeat[$incident->heartbeat_monitor_id] ?? null) : null)
+            ?? 'Monitored Service';
         $safeTitle = PublicTextSanitizer::clean($incident->public_title)
             ?? "Service disruption affecting {$serviceName}";
 

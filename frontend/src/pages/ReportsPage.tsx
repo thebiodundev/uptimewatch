@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Gauge,
   Globe,
+  HeartPulse,
   X,
   XCircle,
 } from 'lucide-react'
@@ -475,6 +476,142 @@ export function ReportsPage() {
             }}
             isSavingGlobalTarget={updateGlobalSlaMutation.isPending}
           />
+
+          {/* Section F: External Heartbeat Analytics */}
+          {report?.heartbeats && report.heartbeats.total_monitors > 0 && (
+            <Card padded={false} className="overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
+                <div>
+                  <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-text-primary">
+                    <HeartPulse className="h-4 w-4 text-accent" aria-hidden="true" />
+                    <span>External Heartbeat Analytics</span>
+                  </h2>
+                  <p className="mt-0.5 text-xs text-text-muted">
+                    Duration-based availability &amp; missed-heartbeat incidents across{' '}
+                    {rangeLabel}
+                  </p>
+                </div>
+                <Link
+                  to="/heartbeats"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-hover"
+                >
+                  <span>View Heartbeats</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 border-b border-border bg-bg-subtle/40 px-5 py-3.5 sm:grid-cols-4">
+                <div>
+                  <p className="text-[11px] font-medium text-text-muted">
+                    Heartbeat Availability
+                  </p>
+                  <p className="mt-1 font-mono text-lg font-bold tabular-nums text-text-primary">
+                    {report.heartbeats.availability_percent !== null
+                      ? `${report.heartbeats.availability_percent.toFixed(2)}%`
+                      : '—'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-text-muted">
+                    Pings Received
+                  </p>
+                  <p className="mt-1 font-mono text-lg font-bold tabular-nums text-text-primary">
+                    {report.heartbeats.events_received.toLocaleString()}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-text-muted">
+                    Missed Incidents
+                  </p>
+                  <p className="mt-1 font-mono text-lg font-bold tabular-nums text-text-primary">
+                    {report.heartbeats.total_incidents.toLocaleString()}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-medium text-text-muted">
+                    Heartbeat Downtime
+                  </p>
+                  <p className="mt-1 font-mono text-lg font-bold tabular-nums text-text-primary">
+                    {formatDurationSeconds(report.heartbeats.total_downtime_seconds)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[600px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border bg-bg-subtle/70 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                      <th scope="col" className="px-5 py-2.5">
+                        Heartbeat Monitor
+                      </th>
+                      <th scope="col" className="px-4 py-2.5">
+                        Status
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 text-right">
+                        Pings
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 text-right">
+                        Incidents
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 text-right">
+                        Downtime
+                      </th>
+                      <th scope="col" className="px-5 py-2.5 text-right">
+                        Availability
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {report.heartbeats.monitors.map((hb) => (
+                      <tr key={hb.id}>
+                        <td className="px-5 py-3 font-medium text-text-primary">
+                          <Link to={`/heartbeats/${hb.id}`} className="hover:text-accent">
+                            {hb.name}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge
+                            tone={
+                              !hb.is_active
+                                ? 'neutral'
+                                : hb.current_status === 'up'
+                                  ? 'ok'
+                                  : hb.current_status === 'down'
+                                    ? 'error'
+                                    : 'pending'
+                            }
+                            showDot
+                          >
+                            {!hb.is_active
+                              ? 'Paused'
+                              : hb.current_status === 'up'
+                                ? 'Healthy'
+                                : hb.current_status === 'down'
+                                  ? 'Down'
+                                  : 'Pending'}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums text-text-secondary">
+                          {hb.events_received.toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums text-text-secondary">
+                          {hb.incident_count}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums text-text-secondary">
+                          {formatDurationSeconds(hb.downtime_seconds)}
+                        </td>
+                        <td className="px-5 py-3 text-right font-mono font-semibold tabular-nums text-text-primary">
+                          {hb.availability_percent !== null
+                            ? `${hb.availability_percent.toFixed(2)}%`
+                            : 'No data'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
         </>
       )}
     </div>

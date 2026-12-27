@@ -1,4 +1,6 @@
 export { DashboardOverviewPage } from './DashboardOverviewPage'
+export { HeartbeatDetailPage } from './HeartbeatDetailPage'
+export { HeartbeatsPage } from './HeartbeatsPage'
 export { HistoryPage } from './HistoryPage'
 export { IncidentDetailPage } from './IncidentDetailPage'
 export { IncidentsPage } from './IncidentsPage'

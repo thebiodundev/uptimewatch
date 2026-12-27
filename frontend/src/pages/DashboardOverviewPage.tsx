@@ -1,4 +1,11 @@
-import { ArrowUpRight, Bell, CheckCircle2, Plus, RefreshCw } from 'lucide-react'
+import {
+  ArrowUpRight,
+  Bell,
+  CheckCircle2,
+  HeartPulse,
+  Plus,
+  RefreshCw,
+} from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
@@ -116,6 +123,49 @@ export function DashboardOverviewPage() {
       )}
 
       <SummaryCards summary={overview?.summary} isLoading={isPending} isError={isError} />
+
+      {overview?.heartbeats && (
+        <Card className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-text-primary">
+              <HeartPulse className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              External Heartbeats
+            </span>
+            <Badge
+              tone={
+                overview.heartbeats.down > 0
+                  ? 'error'
+                  : overview.heartbeats.healthy > 0
+                    ? 'ok'
+                    : 'neutral'
+              }
+              showDot
+            >
+              {overview.heartbeats.total === 0
+                ? 'None configured'
+                : overview.heartbeats.down > 0
+                  ? `${overview.heartbeats.down} missed`
+                  : `${overview.heartbeats.healthy} healthy`}
+            </Badge>
+            <span className="text-text-muted tabular-nums">
+              {overview.heartbeats.total} total
+            </span>
+            {overview.heartbeats.paused > 0 && (
+              <span className="text-text-muted tabular-nums">
+                · {overview.heartbeats.paused} paused
+              </span>
+            )}
+          </div>
+
+          <Link
+            to="/heartbeats"
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-accent transition-colors hover:text-accent-hover"
+          >
+            <span>Manage heartbeats</span>
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </Card>
+      )}
 
       {overview?.notifications && (
         <Card className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">

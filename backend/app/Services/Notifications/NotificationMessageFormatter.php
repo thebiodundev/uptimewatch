@@ -2,6 +2,7 @@
 
 namespace App\Services\Notifications;
 
+use App\Models\HeartbeatMonitor;
 use App\Models\Incident;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
@@ -95,6 +96,47 @@ class NotificationMessageFormatter
             '<b>Status:</b> UP',
             '',
             'Your website is responding again.',
+            '',
+            "<b>Outage duration:</b> {$duration}",
+            "<b>Recovered:</b> {$recovered}",
+        ]);
+    }
+
+    public function telegramHeartbeatDownMessage(HeartbeatMonitor $heartbeat, Incident $incident): string
+    {
+        $name = $this->escapeHtml($heartbeat->name);
+        $reason = $this->escapeHtml($this->formatReason($incident));
+        $time = $this->escapeHtml($this->formatTimestamp($incident->started_at));
+        $schedule = $this->escapeHtml("Every {$heartbeat->expected_interval_minutes}m (+{$heartbeat->grace_period_minutes}m grace)");
+
+        return implode("\n", [
+            '🚨 <b>UPTIMEWATCH HEARTBEAT ALERT</b>',
+            '',
+            "<b>Heartbeat:</b> {$name}",
+            "<b>Schedule:</b> {$schedule}",
+            '<b>Status:</b> DOWN',
+            '',
+            "<b>Reason:</b> {$reason}",
+            '',
+            'An expected heartbeat was missed.',
+            '',
+            "<b>Time:</b> {$time}",
+        ]);
+    }
+
+    public function telegramHeartbeatRecoveredMessage(HeartbeatMonitor $heartbeat, Incident $incident): string
+    {
+        $name = $this->escapeHtml($heartbeat->name);
+        $duration = $this->escapeHtml($this->formatDuration($incident->durationSeconds()));
+        $recovered = $this->escapeHtml($this->formatTimestamp($incident->resolved_at ?? now()));
+
+        return implode("\n", [
+            '✅ <b>UPTIMEWATCH HEARTBEAT RECOVERY</b>',
+            '',
+            "<b>Heartbeat:</b> {$name}",
+            '<b>Status:</b> UP',
+            '',
+            'Your scheduled job or service is sending heartbeats again.',
             '',
             "<b>Outage duration:</b> {$duration}",
             "<b>Recovered:</b> {$recovered}",
