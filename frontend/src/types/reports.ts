@@ -1,3 +1,4 @@
+import type { ReportAdvancedMonitoringSummary } from './advancedMonitoring'
 import type { MonitorCurrentStatus, PaginationMeta } from './monitoring'
 
 export type ReportRangePreset =
@@ -261,6 +262,7 @@ export interface ReportOverviewData {
   trends: ReportTrends
   monitors: ReportMonitorPerformanceRow[]
   heartbeats?: ReportHeartbeatsAnalytics | null
+  advanced_monitoring?: ReportAdvancedMonitoringSummary | null
 }
 
 export interface ReportOverviewResponse {

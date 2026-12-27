@@ -111,3 +111,4 @@ php artisan route:list # Inspect registered routes
 - [Security Architecture & Audit Report](docs/SECURITY.md)
 - [Production Deployment Guide](docs/PRODUCTION_DEPLOYMENT.md)
 - [Backup & Recovery Guide](docs/BACKUP_AND_RECOVERY.md)
+- [Advanced Monitoring & Performance Intelligence (Stage 12)](docs/ADVANCED_MONITORING.md)

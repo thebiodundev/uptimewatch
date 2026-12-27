@@ -285,3 +285,33 @@ All notification endpoints require administrator authentication via Sanctum cook
 - **Method:** `GET`
 - **Path:** `/api/v1/notifications/logs/{log}`
 - **Success Response (`200 OK`):** Single sanitized `NotificationLog` resource.
+
+---
+
+## Stage 12 — Advanced Monitoring & Performance Intelligence (`/api/v1/advanced-monitoring/*`)
+
+All endpoints require administrator authentication (`auth:sanctum`).
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/v1/advanced-monitoring/overview` | Summary counts across SSL, Domains, DNS, Performance, Content, alert policies, and recent incidents |
+| `GET` / `PUT` | `/api/v1/advanced-monitoring/alert-policies` | Read or update the 6 advanced monitoring alert policy toggles |
+| `GET` / `POST` | `/api/v1/advanced-monitoring/ssl` | List (paginated/searchable/filterable) or create SSL certificate monitors |
+| `PUT` / `DELETE` | `/api/v1/advanced-monitoring/ssl/{id}` | Update or delete an SSL monitor |
+| `POST` | `/api/v1/advanced-monitoring/ssl/{id}/check-now` | Trigger an immediate TLS certificate inspection |
+| `GET` | `/api/v1/advanced-monitoring/ssl/{id}/history` | Retrieve SSL certificate check history |
+| `GET` / `POST` | `/api/v1/advanced-monitoring/domains` | List or create RDAP domain expiry monitors (with optional manual expiry fallback) |
+| `PUT` / `DELETE` | `/api/v1/advanced-monitoring/domains/{id}` | Update (including manual expiry date) or delete a domain monitor |
+| `POST` | `/api/v1/advanced-monitoring/domains/{id}/refresh` | Trigger an immediate cache-bypassing RDAP lookup |
+| `GET` | `/api/v1/advanced-monitoring/domains/{id}/history` | Retrieve domain lookup history |
+| `GET` / `POST` | `/api/v1/advanced-monitoring/dns` | List or create DNS record monitors (`A`, `AAAA`, `CNAME`, `MX`, `NS`, `TXT`, `CAA`) |
+| `PUT` / `DELETE` | `/api/v1/advanced-monitoring/dns/{id}` | Update or delete a DNS monitor |
+| `POST` | `/api/v1/advanced-monitoring/dns/{id}/check-now` | Trigger an immediate DNS lookup and diff check |
+| `POST` | `/api/v1/advanced-monitoring/dns/{id}/acknowledge` | Acknowledge detected DNS drift as the new expected baseline |
+| `GET` | `/api/v1/advanced-monitoring/dns/{id}/history` | Retrieve DNS change history |
+| `GET` | `/api/v1/advanced-monitoring/performance` | P50/P95/P99 latency analytics, period comparison, spike & slow monitor breakdown (`range=24h|7d|30d`) |
+| `PUT` | `/api/v1/advanced-monitoring/performance/monitors/{monitor}/thresholds` | Configure per-monitor `latency_threshold_ms` and `latency_consecutive_threshold` |
+| `GET` / `POST` | `/api/v1/advanced-monitoring/content` | List or create website content monitoring rules (`keyword_present`, `keyword_absent`, `page_title`, `text_fragment`, `content_change`) |
+| `PUT` / `DELETE` | `/api/v1/advanced-monitoring/content/{id}` | Update or delete a content monitor |
+| `POST` | `/api/v1/advanced-monitoring/content/{id}/check-now` | Trigger an immediate safe content inspection |
+| `GET` | `/api/v1/advanced-monitoring/content/{id}/history` | Retrieve content check history |

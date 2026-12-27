@@ -1,7 +1,11 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { AppShell, DashboardLayout } from '../components/layout'
 import {
+  AdvancedMonitoringOverviewPage,
+  ContentMonitoringPage,
   DashboardOverviewPage,
+  DnsMonitoringPage,
+  DomainMonitoringPage,
   HeartbeatDetailPage,
   HeartbeatsPage,
   HistoryPage,
@@ -13,9 +17,11 @@ import {
   MonitorsPage,
   NotFoundPage,
   NotificationsPage,
+  PerformanceIntelligencePage,
   PublicStatusPage,
   ReportsPage,
   SettingsPage,
+  SslMonitoringPage,
   StatusPageManagePage,
   StatusPagePreviewPage,
   StatusPagesPage,
@@ -52,6 +58,21 @@ export function AppRoutes() {
           <Route path="/monitors" element={<MonitorsPage />} />
           <Route path="/heartbeats" element={<HeartbeatsPage />} />
           <Route path="/heartbeats/:id" element={<HeartbeatDetailPage />} />
+          <Route
+            path="/advanced-monitoring"
+            element={<AdvancedMonitoringOverviewPage />}
+          />
+          <Route path="/advanced-monitoring/ssl" element={<SslMonitoringPage />} />
+          <Route path="/advanced-monitoring/domains" element={<DomainMonitoringPage />} />
+          <Route path="/advanced-monitoring/dns" element={<DnsMonitoringPage />} />
+          <Route
+            path="/advanced-monitoring/performance"
+            element={<PerformanceIntelligencePage />}
+          />
+          <Route
+            path="/advanced-monitoring/content"
+            element={<ContentMonitoringPage />}
+          />
           <Route path="/incidents" element={<IncidentsPage />} />
           <Route path="/incidents/:id" element={<IncidentDetailPage />} />
           <Route path="/history" element={<HistoryPage />} />

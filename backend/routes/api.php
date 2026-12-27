@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AccountSecurityController;
+use App\Http\Controllers\Api\V1\AdvancedMonitoringController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DashboardOverviewController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -260,5 +261,55 @@ Route::middleware('auth:sanctum')->group(function (): void {
             ->name('availability-trends');
         Route::get('/export/pdf', [ReportController::class, 'exportPdf'])->name('export.pdf');
         Route::get('/export/csv', [ReportController::class, 'exportCsv'])->name('export.csv');
+    });
+
+    Route::prefix('advanced-monitoring')->name('api.v1.advanced.')->group(function (): void {
+        Route::get('/overview', [AdvancedMonitoringController::class, 'overview'])->name('overview');
+        Route::get('/alert-policies', [AdvancedMonitoringController::class, 'alertPolicies'])->name('alert-policies.show');
+        Route::put('/alert-policies', [AdvancedMonitoringController::class, 'updateAlertPolicies'])->name('alert-policies.update');
+
+        Route::prefix('ssl')->name('ssl.')->group(function (): void {
+            Route::get('/', [AdvancedMonitoringController::class, 'sslIndex'])->name('index');
+            Route::post('/', [AdvancedMonitoringController::class, 'sslStore'])->name('store');
+            Route::put('/{sslMonitor}', [AdvancedMonitoringController::class, 'sslUpdate'])->whereNumber('sslMonitor')->name('update');
+            Route::delete('/{sslMonitor}', [AdvancedMonitoringController::class, 'sslDestroy'])->whereNumber('sslMonitor')->name('destroy');
+            Route::post('/{sslMonitor}/check-now', [AdvancedMonitoringController::class, 'sslCheckNow'])->whereNumber('sslMonitor')->name('check-now');
+            Route::get('/{sslMonitor}/history', [AdvancedMonitoringController::class, 'sslHistory'])->whereNumber('sslMonitor')->name('history');
+        });
+
+        Route::prefix('domains')->name('domains.')->group(function (): void {
+            Route::get('/', [AdvancedMonitoringController::class, 'domainIndex'])->name('index');
+            Route::post('/', [AdvancedMonitoringController::class, 'domainStore'])->name('store');
+            Route::put('/{domainMonitor}', [AdvancedMonitoringController::class, 'domainUpdate'])->whereNumber('domainMonitor')->name('update');
+            Route::delete('/{domainMonitor}', [AdvancedMonitoringController::class, 'domainDestroy'])->whereNumber('domainMonitor')->name('destroy');
+            Route::post('/{domainMonitor}/refresh', [AdvancedMonitoringController::class, 'domainRefresh'])->whereNumber('domainMonitor')->name('refresh');
+            Route::get('/{domainMonitor}/history', [AdvancedMonitoringController::class, 'domainHistory'])->whereNumber('domainMonitor')->name('history');
+        });
+
+        Route::prefix('dns')->name('dns.')->group(function (): void {
+            Route::get('/', [AdvancedMonitoringController::class, 'dnsIndex'])->name('index');
+            Route::post('/', [AdvancedMonitoringController::class, 'dnsStore'])->name('store');
+            Route::put('/{dnsMonitor}', [AdvancedMonitoringController::class, 'dnsUpdate'])->whereNumber('dnsMonitor')->name('update');
+            Route::delete('/{dnsMonitor}', [AdvancedMonitoringController::class, 'dnsDestroy'])->whereNumber('dnsMonitor')->name('destroy');
+            Route::post('/{dnsMonitor}/check-now', [AdvancedMonitoringController::class, 'dnsCheckNow'])->whereNumber('dnsMonitor')->name('check-now');
+            Route::post('/{dnsMonitor}/acknowledge', [AdvancedMonitoringController::class, 'dnsAcknowledge'])->whereNumber('dnsMonitor')->name('acknowledge');
+            Route::get('/{dnsMonitor}/history', [AdvancedMonitoringController::class, 'dnsHistory'])->whereNumber('dnsMonitor')->name('history');
+        });
+
+        Route::prefix('performance')->name('performance.')->group(function (): void {
+            Route::get('/', [AdvancedMonitoringController::class, 'performanceOverview'])->name('overview');
+            Route::put('/monitors/{monitor}/thresholds', [AdvancedMonitoringController::class, 'updatePerformanceThresholds'])
+                ->whereNumber('monitor')
+                ->name('thresholds.update');
+        });
+
+        Route::prefix('content')->name('content.')->group(function (): void {
+            Route::get('/', [AdvancedMonitoringController::class, 'contentIndex'])->name('index');
+            Route::post('/', [AdvancedMonitoringController::class, 'contentStore'])->name('store');
+            Route::put('/{contentMonitor}', [AdvancedMonitoringController::class, 'contentUpdate'])->whereNumber('contentMonitor')->name('update');
+            Route::delete('/{contentMonitor}', [AdvancedMonitoringController::class, 'contentDestroy'])->whereNumber('contentMonitor')->name('destroy');
+            Route::post('/{contentMonitor}/check-now', [AdvancedMonitoringController::class, 'contentCheckNow'])->whereNumber('contentMonitor')->name('check-now');
+            Route::get('/{contentMonitor}/history', [AdvancedMonitoringController::class, 'contentHistory'])->whereNumber('contentMonitor')->name('history');
+        });
     });
 });

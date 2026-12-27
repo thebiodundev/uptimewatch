@@ -6,6 +6,7 @@ import {
   HeartPulse,
   History,
   LayoutDashboard,
+  Radar,
   Radio,
   Settings,
   type LucideIcon,
@@ -50,6 +51,15 @@ export const DASHBOARD_NAV_ITEMS: ReadonlyArray<DashboardNavItem> = [
       'Monitor external cron jobs, workers, and scheduled scripts via push pings.',
     group: 'Monitoring',
     icon: HeartPulse,
+  },
+  {
+    path: '/advanced-monitoring',
+    label: 'Advanced',
+    pageTitle: 'Advanced Monitoring',
+    description:
+      'Monitor SSL certificates, domain expiry, DNS integrity, latency percentiles, and content rules.',
+    group: 'Monitoring',
+    icon: Radar,
   },
   {
     path: '/incidents',
@@ -161,6 +171,27 @@ export function getNavigationMeta(pathname: string): {
         { label: 'UptimeWatch', to: '/dashboard' },
         { label: 'Reports', to: '/reports' },
         { label: `Monitor #${monitorId}` },
+      ],
+      item: matched,
+    }
+  }
+
+  if (pathname.startsWith('/advanced-monitoring/')) {
+    const subSection = pathname.replace('/advanced-monitoring/', '')
+    const subTitles: Record<string, string> = {
+      ssl: 'SSL Certificates',
+      domains: 'Domain Expiry',
+      dns: 'DNS Records',
+      performance: 'Performance Intelligence',
+      content: 'Content Monitoring',
+    }
+    const label = subTitles[subSection] ?? subSection
+    return {
+      title: label,
+      breadcrumbs: [
+        { label: 'UptimeWatch', to: '/dashboard' },
+        { label: 'Advanced Monitoring', to: '/advanced-monitoring' },
+        { label },
       ],
       item: matched,
     }

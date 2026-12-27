@@ -209,6 +209,14 @@ export interface PublicStatusPageData {
   }
   overall: OverallStatusSummary
   service_groups: PublicStatusGroupItem[]
+  advanced_services?: Array<{
+    id: string
+    category: 'ssl' | 'domain' | 'dns' | 'content'
+    name: string
+    status: string
+    status_label: string
+    last_checked_at: string | null
+  }>
   active_incidents: PublicIncidentItem[]
   active_maintenance: PublicMaintenanceItem[]
   upcoming_maintenance: PublicMaintenanceItem[]

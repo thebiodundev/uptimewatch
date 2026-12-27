@@ -1,3 +1,4 @@
+import type { DashboardAdvancedMonitoringSummary } from './advancedMonitoring'
 import type { HeartbeatSummary } from './heartbeats'
 import type { DashboardNotificationsSummary } from './notifications'
 
@@ -244,6 +245,7 @@ export interface DashboardOverviewData {
   range: TimeRange
   summary: DashboardSummary
   heartbeats?: HeartbeatSummary
+  advancedMonitoring?: DashboardAdvancedMonitoringSummary
   notifications?: DashboardNotificationsSummary
   uptimeHistory: UptimeDataPoint[]
   responseTimeHistory: ResponseTimeDataPoint[]

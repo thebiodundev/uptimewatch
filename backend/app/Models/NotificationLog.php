@@ -41,6 +41,8 @@ class NotificationLog extends Model
 
     public const EVENT_SECURITY_ALERT = 'security_alert';
 
+    public const EVENT_ADVANCED_ALERT = 'advanced_alert';
+
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_SENT = 'sent';

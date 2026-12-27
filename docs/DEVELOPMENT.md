@@ -257,6 +257,14 @@ For full production deployment, security hardening, and backup/restore runbooks,
 - [Production Deployment Guide](PRODUCTION_DEPLOYMENT.md)
 - [Security Architecture & Audit Report](SECURITY.md)
 - [Backup & Recovery Guide](BACKUP_AND_RECOVERY.md)
+- [Advanced Monitoring & Performance Intelligence](ADVANCED_MONITORING.md)
+
+### Running Stage 12 Advanced Monitoring Checks Locally
+```bash
+cd backend
+php artisan uptimewatch:dispatch-advanced-checks
+php artisan queue:work database --once
+```
 
 ---
 

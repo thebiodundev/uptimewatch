@@ -7,6 +7,7 @@ import {
   Gauge,
   Globe,
   HeartPulse,
+  Radar,
   X,
   XCircle,
 } from 'lucide-react'
@@ -609,6 +610,84 @@ export function ReportsPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </Card>
+          )}
+
+          {/* Section G: Advanced Monitoring Summary */}
+          {report?.advanced_monitoring && (
+            <Card className="p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                <div>
+                  <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-text-primary">
+                    <Radar className="h-4 w-4 text-accent" aria-hidden="true" />
+                    <span>Advanced Monitoring &amp; Performance Intelligence</span>
+                  </h2>
+                  <p className="mt-0.5 text-xs text-text-muted">
+                    SSL certificates, domain expiry, DNS integrity, content rules, and
+                    slow websites.
+                  </p>
+                </div>
+                <Link
+                  to="/advanced-monitoring"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:text-accent-hover"
+                >
+                  <span>Inspect details</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                <div className="rounded-lg border border-border bg-bg-subtle p-3">
+                  <p className="text-xs text-text-muted">SSL Certificates</p>
+                  <p className="mt-1 text-lg font-semibold tabular-nums text-text-primary">
+                    {report.advanced_monitoring.ssl.valid}/
+                    {report.advanced_monitoring.ssl.total}
+                  </p>
+                  <p className="text-[11px] text-text-muted">
+                    {report.advanced_monitoring.ssl.expiring_soon} expiring ·{' '}
+                    {report.advanced_monitoring.ssl.expired} expired
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-bg-subtle p-3">
+                  <p className="text-xs text-text-muted">Domains</p>
+                  <p className="mt-1 text-lg font-semibold tabular-nums text-text-primary">
+                    {report.advanced_monitoring.domains.active}/
+                    {report.advanced_monitoring.domains.total}
+                  </p>
+                  <p className="text-[11px] text-text-muted">
+                    {report.advanced_monitoring.domains.expiring_soon} expiring ·{' '}
+                    {report.advanced_monitoring.domains.unknown} unknown
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-bg-subtle p-3">
+                  <p className="text-xs text-text-muted">DNS Integrity</p>
+                  <p className="mt-1 text-lg font-semibold tabular-nums text-text-primary">
+                    {report.advanced_monitoring.dns.matched}/
+                    {report.advanced_monitoring.dns.total}
+                  </p>
+                  <p className="text-[11px] text-text-muted">
+                    {report.advanced_monitoring.dns.changes_detected} drift/missing
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-bg-subtle p-3">
+                  <p className="text-xs text-text-muted">Content Rules</p>
+                  <p className="mt-1 text-lg font-semibold tabular-nums text-text-primary">
+                    {report.advanced_monitoring.content.matched}/
+                    {report.advanced_monitoring.content.total}
+                  </p>
+                  <p className="text-[11px] text-text-muted">
+                    {report.advanced_monitoring.content.failures} failing
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-bg-subtle p-3">
+                  <p className="text-xs text-text-muted">Slow Websites</p>
+                  <p className="mt-1 text-lg font-semibold tabular-nums text-text-primary">
+                    {report.advanced_monitoring.slow_websites}
+                  </p>
+                  <p className="text-[11px] text-text-muted">
+                    {report.advanced_monitoring.incidents_in_range} adv. incidents
+                  </p>
+                </div>
               </div>
             </Card>
           )}

@@ -2,12 +2,17 @@
 
 namespace App\Services\Reports;
 
+use App\Models\AdvancedMonitoringIncident;
+use App\Models\ContentMonitor;
+use App\Models\DnsMonitor;
+use App\Models\DomainMonitor;
 use App\Models\HeartbeatEvent;
 use App\Models\HeartbeatMonitor;
 use App\Models\Incident;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
 use App\Models\Setting;
+use App\Models\SslMonitor;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -45,6 +50,7 @@ class ReportAnalyticsService
                 $trends = $this->buildTrends($monitorIds, $range);
                 $monitorBreakdown = $this->buildMonitorPerformanceRows($monitors, $perMonitorStats, $incidents, $range, $sla['effective_target_percent']);
                 $heartbeats = $monitor === null ? $this->buildHeartbeatAnalytics($range) : null;
+                $advancedMonitoring = $monitor === null ? $this->buildAdvancedMonitoringAnalytics($range) : null;
 
                 return [
                     'meta' => $this->buildMeta($range, $monitor),
@@ -72,6 +78,7 @@ class ReportAnalyticsService
                     'trends' => $trends,
                     'monitors' => $monitorBreakdown,
                     'heartbeats' => $heartbeats,
+                    'advanced_monitoring' => $advancedMonitoring,
                 ];
             },
         );
@@ -293,6 +300,7 @@ class ReportAnalyticsService
             'response_times' => $overview['response_times'],
             'incidents_summary' => $overview['incidents'],
             'sla' => $overview['sla'],
+            'advanced_monitoring' => $overview['advanced_monitoring'],
             'trends' => $overview['trends'],
             'recent_checks' => [
                 'data' => $checks,
@@ -357,6 +365,7 @@ class ReportAnalyticsService
             'response_times' => $overview['response_times'],
             'incidents_summary' => $overview['incidents'],
             'sla' => $overview['sla'],
+            'advanced_monitoring' => $overview['advanced_monitoring'],
             'trends' => [
                 'granularity' => $overview['trends']['granularity'],
                 'uptime' => $uptimeTrend,
@@ -1398,5 +1407,55 @@ class ReportAnalyticsService
         $cacheKey = "uptimewatch:reports:v{$version}:{$section}:{$fingerprint}";
 
         return Cache::remember($cacheKey, now()->addSeconds($ttl), $callback);
+    }
+
+    /**
+     * Real Stage 12 Advanced Monitoring analytics summary for Reports & Exports.
+     *
+     * @return array<string, mixed>
+     */
+    private function buildAdvancedMonitoringAnalytics(ReportDateRange $range): array
+    {
+        $sslMonitors = SslMonitor::query()->get();
+        $domainMonitors = DomainMonitor::query()->get();
+        $dnsMonitors = DnsMonitor::query()->get();
+        $contentMonitors = ContentMonitor::query()->get();
+
+        $incidentsInRange = AdvancedMonitoringIncident::query()
+            ->where('started_at', '<=', $range->endUtc)
+            ->where(static function ($q) use ($range): void {
+                $q->whereNull('resolved_at')->orWhere('resolved_at', '>=', $range->startUtc);
+            })
+            ->get();
+
+        return [
+            'ssl' => [
+                'total' => $sslMonitors->count(),
+                'valid' => $sslMonitors->where('current_status', SslMonitor::STATUS_VALID)->count(),
+                'expiring_soon' => $sslMonitors->where('current_status', SslMonitor::STATUS_EXPIRING_SOON)->count(),
+                'expired' => $sslMonitors->where('current_status', SslMonitor::STATUS_EXPIRED)->count(),
+                'errors' => $sslMonitors->whereIn('current_status', [SslMonitor::STATUS_INVALID, SslMonitor::STATUS_ERROR])->count(),
+            ],
+            'domains' => [
+                'total' => $domainMonitors->count(),
+                'active' => $domainMonitors->where('current_status', DomainMonitor::STATUS_ACTIVE)->count(),
+                'expiring_soon' => $domainMonitors->where('current_status', DomainMonitor::STATUS_EXPIRING_SOON)->count(),
+                'expired' => $domainMonitors->where('current_status', DomainMonitor::STATUS_EXPIRED)->count(),
+                'unknown' => $domainMonitors->whereIn('current_status', [DomainMonitor::STATUS_UNKNOWN, DomainMonitor::STATUS_ERROR])->count(),
+            ],
+            'dns' => [
+                'total' => $dnsMonitors->count(),
+                'matched' => $dnsMonitors->where('current_status', DnsMonitor::STATUS_MATCHED)->count(),
+                'changes_detected' => $dnsMonitors->whereIn('current_status', [DnsMonitor::STATUS_CHANGED, DnsMonitor::STATUS_MISSING, DnsMonitor::STATUS_ERROR])->count(),
+            ],
+            'content' => [
+                'total' => $contentMonitors->count(),
+                'matched' => $contentMonitors->where('current_status', ContentMonitor::STATUS_MATCHED)->count(),
+                'failures' => $contentMonitors->whereIn('current_status', [ContentMonitor::STATUS_FAILED, ContentMonitor::STATUS_CHANGED, ContentMonitor::STATUS_ERROR])->count(),
+            ],
+            'slow_websites' => Monitor::query()->where('is_active', true)->where('is_performance_degraded', true)->count(),
+            'incidents_in_range' => $incidentsInRange->count(),
+            'open_incidents' => $incidentsInRange->where('status', AdvancedMonitoringIncident::STATUS_OPEN)->count(),
+        ];
     }
 }

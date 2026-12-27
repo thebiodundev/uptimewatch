@@ -2,6 +2,14 @@
 
 namespace App\Providers;
 
+use App\Services\AdvancedMonitoring\CurlSafeContentFetcher;
+use App\Services\AdvancedMonitoring\DnsLookupInterface;
+use App\Services\AdvancedMonitoring\HttpRdapClient;
+use App\Services\AdvancedMonitoring\NativeDnsLookup;
+use App\Services\AdvancedMonitoring\NativeSslInspector;
+use App\Services\AdvancedMonitoring\RdapClientInterface;
+use App\Services\AdvancedMonitoring\SafeContentFetcherInterface;
+use App\Services\AdvancedMonitoring\SslInspectorInterface;
 use App\Services\Monitoring\CurlHttpProbeClient;
 use App\Services\Monitoring\DnsResolver;
 use App\Services\Monitoring\HttpProbeClient;
@@ -24,6 +32,10 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(DnsResolver::class, NativeDnsResolver::class);
         $this->app->bind(HttpProbeClient::class, CurlHttpProbeClient::class);
         $this->app->bind(TelegramClient::class, LaravelHttpTelegramClient::class);
+        $this->app->bind(SslInspectorInterface::class, NativeSslInspector::class);
+        $this->app->bind(RdapClientInterface::class, HttpRdapClient::class);
+        $this->app->bind(DnsLookupInterface::class, NativeDnsLookup::class);
+        $this->app->bind(SafeContentFetcherInterface::class, CurlSafeContentFetcher::class);
     }
 
     /**

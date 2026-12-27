@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Mail\AdvancedMonitoringAlertMail;
 use App\Mail\MonitorDownMail;
 use App\Mail\MonitorRecoveredMail;
 use App\Mail\SecurityAlertMail;
@@ -134,8 +135,24 @@ class SendEmailNotificationJob implements ShouldQueue
             ]);
     }
 
-    private function buildMailable(NotificationLog $log, NotificationMessageFormatter $formatter): MonitorDownMail|MonitorRecoveredMail|SecurityAlertMail|TestNotificationMail
+    private function buildMailable(NotificationLog $log, NotificationMessageFormatter $formatter): AdvancedMonitoringAlertMail|MonitorDownMail|MonitorRecoveredMail|SecurityAlertMail|TestNotificationMail
     {
+        if ($log->event_type === NotificationLog::EVENT_ADVANCED_ALERT) {
+            $base = rtrim((string) config('notifications.frontend_url', 'http://localhost:5173'), '/');
+            $subject = $log->subject ?: '[UptimeWatch Alert] Advanced Monitoring Notification';
+            $isRecovery = str_contains($subject, '[UptimeWatch Recovered]');
+            $title = trim(str_replace(['[UptimeWatch Alert]', '[UptimeWatch Recovered]'], '', $subject)) ?: 'Advanced Monitoring Alert';
+
+            return new AdvancedMonitoringAlertMail(
+                alertSubject: $subject,
+                alertTitle: $title,
+                alertSummary: $log->message,
+                isRecovery: $isRecovery,
+                occurredAt: $formatter->formatTimestamp($log->created_at ?? now()),
+                dashboardUrl: "{$base}/advanced-monitoring",
+            );
+        }
+
         if ($log->event_type === NotificationLog::EVENT_SECURITY_ALERT) {
             $base = rtrim((string) config('notifications.frontend_url', 'http://localhost:5173'), '/');
             $subject = $log->subject ?: '[UptimeWatch Security] Account Security Alert';

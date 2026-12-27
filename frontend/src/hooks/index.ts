@@ -1,3 +1,17 @@
+export {
+  advancedMonitoringRootKey,
+  useAdvancedMonitoringMutations,
+  useAdvancedOverview,
+  useContentHistory,
+  useContentMonitors,
+  useDnsHistory,
+  useDnsMonitors,
+  useDomainHistory,
+  useDomainMonitors,
+  usePerformanceIntelligence,
+  useSslHistory,
+  useSslMonitors,
+} from './useAdvancedMonitoring'
 export { useAuth } from './useAuth'
 export { dashboardOverviewQueryKey, useDashboardOverview } from './useDashboardOverview'
 export { healthQueryKey, useHealthStatus } from './useHealthStatus'

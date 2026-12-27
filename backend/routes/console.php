@@ -15,3 +15,7 @@ Schedule::command('uptimewatch:dispatch-checks')
 Schedule::command('uptimewatch:check-heartbeats')
     ->everyMinute()
     ->withoutOverlapping(2);
+
+Schedule::command('uptimewatch:dispatch-advanced-checks')
+    ->everyMinute()
+    ->withoutOverlapping(2);

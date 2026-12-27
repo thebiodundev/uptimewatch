@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   HeartPulse,
   Plus,
+  Radar,
   RefreshCw,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -164,6 +165,80 @@ export function DashboardOverviewPage() {
             <span>Manage heartbeats</span>
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
+        </Card>
+      )}
+
+      {overview?.advancedMonitoring && (
+        <Card className="p-4 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-primary">
+              <Radar className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              Advanced Monitoring &amp; Performance Intelligence
+            </span>
+            <Link
+              to="/advanced-monitoring"
+              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-accent transition-colors hover:text-accent-hover"
+            >
+              <span>Open intelligence hub</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+            <Link
+              to="/advanced-monitoring/ssl"
+              className="rounded-lg border border-border bg-bg-subtle px-3 py-2 transition-colors hover:border-border-strong"
+            >
+              <p className="text-[11px] text-text-muted">SSL Expiring Soon</p>
+              <p className="mt-0.5 text-base font-semibold tabular-nums text-text-primary">
+                {overview.advancedMonitoring.sslExpiringSoon}
+              </p>
+            </Link>
+            <Link
+              to="/advanced-monitoring/ssl"
+              className="rounded-lg border border-border bg-bg-subtle px-3 py-2 transition-colors hover:border-border-strong"
+            >
+              <p className="text-[11px] text-text-muted">Expired SSL</p>
+              <p className="mt-0.5 text-base font-semibold tabular-nums text-text-primary">
+                {overview.advancedMonitoring.sslExpired}
+              </p>
+            </Link>
+            <Link
+              to="/advanced-monitoring/domains"
+              className="rounded-lg border border-border bg-bg-subtle px-3 py-2 transition-colors hover:border-border-strong"
+            >
+              <p className="text-[11px] text-text-muted">Domains Expiring</p>
+              <p className="mt-0.5 text-base font-semibold tabular-nums text-text-primary">
+                {overview.advancedMonitoring.domainsExpiringSoon}
+              </p>
+            </Link>
+            <Link
+              to="/advanced-monitoring/dns"
+              className="rounded-lg border border-border bg-bg-subtle px-3 py-2 transition-colors hover:border-border-strong"
+            >
+              <p className="text-[11px] text-text-muted">DNS Changes</p>
+              <p className="mt-0.5 text-base font-semibold tabular-nums text-text-primary">
+                {overview.advancedMonitoring.dnsChangesDetected}
+              </p>
+            </Link>
+            <Link
+              to="/advanced-monitoring/performance"
+              className="rounded-lg border border-border bg-bg-subtle px-3 py-2 transition-colors hover:border-border-strong"
+            >
+              <p className="text-[11px] text-text-muted">Slow Websites</p>
+              <p className="mt-0.5 text-base font-semibold tabular-nums text-text-primary">
+                {overview.advancedMonitoring.slowWebsites}
+              </p>
+            </Link>
+            <Link
+              to="/advanced-monitoring/content"
+              className="rounded-lg border border-border bg-bg-subtle px-3 py-2 transition-colors hover:border-border-strong"
+            >
+              <p className="text-[11px] text-text-muted">Content Failures</p>
+              <p className="mt-0.5 text-base font-semibold tabular-nums text-text-primary">
+                {overview.advancedMonitoring.contentFailures}
+              </p>
+            </Link>
+          </div>
         </Card>
       )}
 

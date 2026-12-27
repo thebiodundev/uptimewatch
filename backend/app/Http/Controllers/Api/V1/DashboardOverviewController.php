@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdvancedMonitoringIncident;
+use App\Models\ContentMonitor;
+use App\Models\DnsMonitor;
+use App\Models\DomainMonitor;
 use App\Models\HeartbeatEvent;
 use App\Models\HeartbeatMonitor;
 use App\Models\Incident;
@@ -10,6 +14,7 @@ use App\Models\Monitor;
 use App\Models\MonitorCheck;
 use App\Models\NotificationLog;
 use App\Models\NotificationSetting;
+use App\Models\SslMonitor;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -150,7 +155,10 @@ class DashboardOverviewController extends Controller
             ->selectRaw('SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) as paused')
             ->first();
 
-        $allHeartbeatIds = HeartbeatMonitor::query()->pluck('id')->all();
+        $heartbeatTotal = (int) ($heartbeatSummaryRow->total ?? 0);
+        $allHeartbeatIds = $heartbeatTotal > 0
+            ? HeartbeatMonitor::query()->pluck('id')->all()
+            : [];
 
         $recentIncidents = ($allMonitorIds === [] && $allHeartbeatIds === [])
             ? []
@@ -297,6 +305,51 @@ class DashboardOverviewController extends Controller
             ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as pending_count', [NotificationLog::STATUS_PENDING])
             ->first();
 
+        $advRow = DB::selectOne(
+            "SELECT
+                (SELECT COUNT(*) FROM ssl_monitors WHERE deleted_at IS NULL AND current_status = ?) AS ssl_expiring_soon,
+                (SELECT COUNT(*) FROM ssl_monitors WHERE deleted_at IS NULL AND current_status = ?) AS ssl_expired,
+                (SELECT COUNT(*) FROM domain_monitors WHERE deleted_at IS NULL AND current_status = ?) AS domains_expiring_soon,
+                (SELECT COUNT(*) FROM dns_monitors WHERE deleted_at IS NULL AND current_status IN (?, ?)) AS dns_changes_detected,
+                (SELECT COUNT(*) FROM content_monitors WHERE deleted_at IS NULL AND current_status IN (?, ?, ?)) AS content_failures,
+                (SELECT COUNT(*) FROM advanced_monitoring_incidents) AS adv_incidents_total",
+            [
+                SslMonitor::STATUS_EXPIRING_SOON,
+                SslMonitor::STATUS_EXPIRED,
+                DomainMonitor::STATUS_EXPIRING_SOON,
+                DnsMonitor::STATUS_CHANGED,
+                DnsMonitor::STATUS_MISSING,
+                ContentMonitor::STATUS_FAILED,
+                ContentMonitor::STATUS_CHANGED,
+                ContentMonitor::STATUS_ERROR,
+            ],
+        );
+
+        $sslExpiringSoon = (int) ($advRow->ssl_expiring_soon ?? 0);
+        $sslExpired = (int) ($advRow->ssl_expired ?? 0);
+        $domainsExpiringSoon = (int) ($advRow->domains_expiring_soon ?? 0);
+        $dnsChangesDetected = (int) ($advRow->dns_changes_detected ?? 0);
+        $slowWebsites = $activeMonitors->where('is_performance_degraded', true)->count();
+        $contentFailures = (int) ($advRow->content_failures ?? 0);
+        $recentAdvancedIncidents = ((int) ($advRow->adv_incidents_total ?? 0)) > 0
+            ? AdvancedMonitoringIncident::query()
+                ->latest('started_at')
+                ->latest('id')
+                ->limit(5)
+                ->get()
+                ->map(static fn (AdvancedMonitoringIncident $inc): array => [
+                    'id' => $inc->id,
+                    'category' => $inc->category,
+                    'subjectName' => $inc->subject_name,
+                    'severity' => $inc->severity,
+                    'title' => $inc->title,
+                    'status' => $inc->status,
+                    'startedAt' => $inc->started_at?->toISOString(),
+                ])
+                ->values()
+                ->all()
+            : [];
+
         return response()->json([
             'range' => $range,
             'summary' => [
@@ -314,6 +367,15 @@ class DashboardOverviewController extends Controller
                 'down' => (int) ($heartbeatSummaryRow->down_count ?? 0),
                 'pending' => (int) ($heartbeatSummaryRow->pending_count ?? 0),
                 'paused' => (int) ($heartbeatSummaryRow->paused ?? 0),
+            ],
+            'advancedMonitoring' => [
+                'sslExpiringSoon' => $sslExpiringSoon,
+                'sslExpired' => $sslExpired,
+                'domainsExpiringSoon' => $domainsExpiringSoon,
+                'dnsChangesDetected' => $dnsChangesDetected,
+                'slowWebsites' => $slowWebsites,
+                'contentFailures' => $contentFailures,
+                'recentIncidents' => $recentAdvancedIncidents,
             ],
             'notifications' => [
                 'emailEnabled' => $notificationSetting->email_enabled,

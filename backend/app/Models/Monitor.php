@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'description',
     'check_interval',
     'timeout',
+    'latency_threshold_ms',
+    'latency_consecutive_threshold',
     'expected_status_codes',
     'is_active',
     'sla_target_percent',
@@ -26,6 +28,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'next_check_at',
     'check_dispatched_at',
     'consecutive_failures',
+    'consecutive_slow_checks',
+    'is_performance_degraded',
+    'performance_alerted_at',
     'last_response_time_ms',
     'last_http_status',
     'last_error',
@@ -62,9 +67,13 @@ class Monitor extends Model
     protected $attributes = [
         'check_interval' => self::DEFAULT_CHECK_INTERVAL,
         'timeout' => self::DEFAULT_TIMEOUT,
+        'latency_threshold_ms' => 2000,
+        'latency_consecutive_threshold' => 3,
         'is_active' => true,
         'current_status' => self::STATUS_UNKNOWN,
         'consecutive_failures' => 0,
+        'consecutive_slow_checks' => 0,
+        'is_performance_degraded' => false,
     ];
 
     /**
@@ -77,6 +86,8 @@ class Monitor extends Model
         return [
             'check_interval' => 'integer',
             'timeout' => 'integer',
+            'latency_threshold_ms' => 'integer',
+            'latency_consecutive_threshold' => 'integer',
             'expected_status_codes' => 'array',
             'is_active' => 'boolean',
             'sla_target_percent' => 'float',
@@ -84,6 +95,9 @@ class Monitor extends Model
             'next_check_at' => 'datetime',
             'check_dispatched_at' => 'datetime',
             'consecutive_failures' => 'integer',
+            'consecutive_slow_checks' => 'integer',
+            'is_performance_degraded' => 'boolean',
+            'performance_alerted_at' => 'datetime',
             'last_response_time_ms' => 'integer',
             'last_http_status' => 'integer',
         ];

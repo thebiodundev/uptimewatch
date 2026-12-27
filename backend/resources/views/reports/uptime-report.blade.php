@@ -482,5 +482,34 @@
             <p class="muted" style="font-size: 8px;">Display capped at {{ count($report['incidents']) }} incidents. Export CSV for complete incident history.</p>
         @endif
     @endif
+
+    @if(!empty($report['advanced_monitoring']))
+        @php $adv = $report['advanced_monitoring']; @endphp
+        <h2>Advanced Monitoring &amp; Performance Summary</h2>
+        <table class="kpi-table">
+            <tr>
+                <td class="kpi-cell">
+                    <div class="kpi-label">SSL Certificates</div>
+                    <div class="kpi-value">{{ $adv['ssl']['valid'] }}/{{ $adv['ssl']['total'] }}</div>
+                    <div class="kpi-sub">Expiring: {{ $adv['ssl']['expiring_soon'] }} · Expired: {{ $adv['ssl']['expired'] }}</div>
+                </td>
+                <td class="kpi-cell">
+                    <div class="kpi-label">Domains</div>
+                    <div class="kpi-value">{{ $adv['domains']['active'] }}/{{ $adv['domains']['total'] }}</div>
+                    <div class="kpi-sub">Expiring: {{ $adv['domains']['expiring_soon'] }} · Unknown: {{ $adv['domains']['unknown'] }}</div>
+                </td>
+                <td class="kpi-cell">
+                    <div class="kpi-label">DNS &amp; Content</div>
+                    <div class="kpi-value">{{ $adv['dns']['changes_detected'] }} / {{ $adv['content']['failures'] }}</div>
+                    <div class="kpi-sub">DNS drift · Content failures</div>
+                </td>
+                <td class="kpi-cell">
+                    <div class="kpi-label">Slow Monitors</div>
+                    <div class="kpi-value">{{ $adv['slow_websites'] }}</div>
+                    <div class="kpi-sub">Adv. incidents: {{ $adv['incidents_in_range'] }}</div>
+                </td>
+            </tr>
+        </table>
+    @endif
 </body>
 </html>

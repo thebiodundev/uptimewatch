@@ -453,6 +453,47 @@ export function PublicStatusView({
           )}
         </section>
 
+        {/* Sanitized Advanced Health Signals (opt-in only; never exposes private URLs/TXT/errors) */}
+        {statusData.advanced_services && statusData.advanced_services.length > 0 && (
+          <section aria-label="Security and infrastructure checks" className="space-y-3">
+            <h2 className="text-base font-semibold text-text-primary">
+              Infrastructure &amp; Security Checks
+            </h2>
+            <Card padded={false} className="overflow-hidden">
+              <ul className="divide-y divide-border">
+                {statusData.advanced_services.map((svc) => {
+                  const tone =
+                    svc.status === 'operational'
+                      ? 'ok'
+                      : svc.status === 'degraded_performance'
+                        ? 'pending'
+                        : svc.status === 'partial_outage'
+                          ? 'error'
+                          : 'neutral'
+                  return (
+                    <li
+                      key={svc.id}
+                      className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-text-primary">
+                          {svc.name}
+                        </p>
+                        <p className="mt-0.5 text-xs uppercase tracking-wide text-text-muted">
+                          {svc.category}
+                        </p>
+                      </div>
+                      <Badge tone={tone} showDot className="self-start sm:self-auto">
+                        {svc.status_label}
+                      </Badge>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Card>
+          </section>
+        )}
+
         {/* Uptime History (7-day & 30-day Check-Based) */}
         <section aria-label="Uptime history" className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

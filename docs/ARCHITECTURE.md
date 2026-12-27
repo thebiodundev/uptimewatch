@@ -171,3 +171,17 @@ Laravel Scheduler (every minute: uptimewatch:dispatch-checks)
 - Public DTOs built by `PublicStatusPageService` strictly omit `monitor.url`, `monitor.last_error`, internal `incident.description`, SMTP/Telegram config, and hidden/unassigned services.
 - `PublicTextSanitizer` strips HTML tags and control characters from all public text fields to eliminate stored XSS; logo uploads accept raster `PNG/JPEG/WebP` only (`32×32`–`2048×2048`, max 2 MB, blocking SVG/executables) and are served with `X-Content-Type-Options: nosniff` only while the status page is published and public.
 - Public responses are cached for `STATUS_PAGE_CACHE_TTL_SECONDS` (`30s`) under monotonic `StatusPageCacheVersion`, bumped automatically on monitor check commits, monitor mutations, and any status page/group/service/incident/maintenance edit.
+
+---
+
+## 9. Advanced Monitoring & Performance Intelligence (Stage 12)
+
+- **Services (`backend/app/Services/AdvancedMonitoring/`):**
+  - `SslMonitoringService` + `NativeSslInspector` (IP-pinned strict TLS inspection reusing `MonitorUrlValidator`)
+  - `DomainMonitoringService` + `HttpRdapClient` (cached RDAP client with manual fallback and explicit `unknown` status)
+  - `DnsMonitoringService` + `NativeDnsLookup` (deterministic normalization/sorting across `A`, `AAAA`, `CNAME`, `MX`, `NS`, `TXT`, `CAA`)
+  - `ContentMonitoringService` + `CurlSafeContentFetcher` (SSRF-safe, redirect-disabled, Content-Type allowlisted, `<= 512 KB` streaming body check without storing raw HTML)
+  - `PerformanceIntelligenceService` (P50/P95/P99 latency analytics, period comparison, spike detection, and sustained-degradation alerting hooked safely into `MonitorCheckService`)
+  - `MaintenanceSuppressionService` & `AdvancedAlertDispatcherService` (maintenance-aware alert suppression and idempotent queued Email/Telegram delivery via `NotificationLog::EVENT_ADVANCED_ALERT`)
+- **Scheduler & Queues:** `uptimewatch:dispatch-advanced-checks` runs every minute (`withoutOverlapping(2)`) and dispatches `CheckSslMonitorJob`, `CheckDomainMonitorJob`, `CheckDnsMonitorJob`, and `CheckContentMonitorJob` onto the database queue.
+- **Public Status Integration:** Opt-in `is_public_exposed` records surface strictly sanitized status labels (`advanced_services`) without leaking private URLs, TXT payloads, SAN lists, registrar metadata, or internal errors.

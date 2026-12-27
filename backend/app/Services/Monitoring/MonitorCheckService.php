@@ -5,6 +5,7 @@ namespace App\Services\Monitoring;
 use App\Models\Incident;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
+use App\Services\AdvancedMonitoring\PerformanceIntelligenceService;
 use App\Services\Notifications\NotificationDispatcherService;
 use App\Services\Notifications\SecretRedactor;
 use App\Services\Reports\ReportCacheVersion;
@@ -20,6 +21,7 @@ class MonitorCheckService
         private readonly MonitorUrlValidator $urlValidator,
         private readonly HttpProbeClient $httpProbeClient,
         private readonly NotificationDispatcherService $notificationDispatcher,
+        private readonly PerformanceIntelligenceService $performanceIntelligence,
     ) {}
 
     public function execute(int $monitorId): ?MonitorCheck
@@ -173,6 +175,16 @@ class MonitorCheckService
                 $outcome['opened_incident'],
                 $outcome['resolved_incident'],
             );
+
+            // Evaluate response-time intelligence safely without affecting monitor check reliability
+            try {
+                $this->performanceIntelligence->evaluateCheckLatency($outcome['monitor'], $outcome['check']);
+            } catch (\Throwable $perfException) {
+                Log::warning('Performance intelligence evaluation failed without impacting check.', [
+                    'monitor_id' => $outcome['monitor']->id,
+                    'message' => SecretRedactor::sanitize($perfException->getMessage()),
+                ]);
+            }
 
             return $outcome['check'];
         } catch (\Throwable $exception) {

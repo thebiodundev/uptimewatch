@@ -2,10 +2,14 @@
 
 namespace App\Services\StatusPages;
 
+use App\Models\ContentMonitor;
+use App\Models\DnsMonitor;
+use App\Models\DomainMonitor;
 use App\Models\Incident;
 use App\Models\IncidentUpdate;
 use App\Models\MaintenanceWindow;
 use App\Models\MonitorCheck;
+use App\Models\SslMonitor;
 use App\Models\StatusPage;
 use App\Models\StatusPageGroup;
 use App\Models\StatusPageService;
@@ -181,6 +185,7 @@ class PublicStatusPageService
                     ],
                     'overall' => $overall,
                     'service_groups' => $formattedGroups,
+                    'advanced_services' => $this->buildSanitizedAdvancedServices(),
                     'active_incidents' => $activeIncidents,
                     'active_maintenance' => $activeMaintenances
                         ->map(fn (MaintenanceWindow $w): array => $this->formatPublicMaintenance($w, $now))
@@ -650,5 +655,90 @@ class PublicStatusPageService
         $key = "uptimewatch:status_page:v{$version}:{$page->id}:{$section}:{$hash}";
 
         return Cache::remember($key, now()->addSeconds($ttl), $callback);
+    }
+
+    /**
+     * Strictly sanitized summary of advanced monitors explicitly opted-in for public exposure.
+     * NEVER exposes TXT records, raw HTML, private URLs, SANs, registrar info, or internal error messages.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildSanitizedAdvancedServices(): array
+    {
+        $items = [];
+
+        foreach (SslMonitor::query()->where('is_active', true)->where('is_public_exposed', true)->orderBy('name')->get() as $ssl) {
+            [$status, $label] = match ($ssl->current_status) {
+                SslMonitor::STATUS_VALID => ['operational', 'Certificate Valid'],
+                SslMonitor::STATUS_EXPIRING_SOON => ['degraded_performance', 'Expiring Soon'],
+                SslMonitor::STATUS_EXPIRED, SslMonitor::STATUS_INVALID, SslMonitor::STATUS_ERROR => ['partial_outage', 'Certificate Issue'],
+                default => ['unknown', 'Pending Check'],
+            };
+
+            $items[] = [
+                'id' => "ssl-{$ssl->id}",
+                'category' => 'ssl',
+                'name' => PublicTextSanitizer::cleanRequired($ssl->name, 'SSL Check'),
+                'status' => $status,
+                'status_label' => $label,
+                'last_checked_at' => $ssl->last_checked_at?->utc()->toISOString(),
+            ];
+        }
+
+        foreach (DomainMonitor::query()->where('is_active', true)->where('is_public_exposed', true)->orderBy('name')->get() as $domain) {
+            [$status, $label] = match ($domain->current_status) {
+                DomainMonitor::STATUS_ACTIVE => ['operational', 'Domain Active'],
+                DomainMonitor::STATUS_EXPIRING_SOON => ['degraded_performance', 'Renewal Due Soon'],
+                DomainMonitor::STATUS_EXPIRED => ['partial_outage', 'Domain Expired'],
+                default => ['unknown', 'Status Unknown'],
+            };
+
+            $items[] = [
+                'id' => "domain-{$domain->id}",
+                'category' => 'domain',
+                'name' => PublicTextSanitizer::cleanRequired($domain->name, 'Domain Check'),
+                'status' => $status,
+                'status_label' => $label,
+                'last_checked_at' => $domain->last_checked_at?->utc()->toISOString(),
+            ];
+        }
+
+        foreach (DnsMonitor::query()->where('is_active', true)->where('is_public_exposed', true)->orderBy('name')->get() as $dns) {
+            [$status, $label] = match ($dns->current_status) {
+                DnsMonitor::STATUS_MATCHED => ['operational', 'DNS Verified'],
+                DnsMonitor::STATUS_CHANGED => ['degraded_performance', 'DNS Change Detected'],
+                DnsMonitor::STATUS_MISSING, DnsMonitor::STATUS_ERROR => ['partial_outage', 'DNS Issue'],
+                default => ['unknown', 'Pending Check'],
+            };
+
+            $items[] = [
+                'id' => "dns-{$dns->id}",
+                'category' => 'dns',
+                'name' => PublicTextSanitizer::cleanRequired($dns->name, 'DNS Check'),
+                'status' => $status,
+                'status_label' => $label,
+                'last_checked_at' => $dns->last_checked_at?->utc()->toISOString(),
+            ];
+        }
+
+        foreach (ContentMonitor::query()->where('is_active', true)->where('is_public_exposed', true)->orderBy('name')->get() as $content) {
+            [$status, $label] = match ($content->current_status) {
+                ContentMonitor::STATUS_MATCHED => ['operational', 'Content Verified'],
+                ContentMonitor::STATUS_CHANGED => ['degraded_performance', 'Content Changed'],
+                ContentMonitor::STATUS_FAILED, ContentMonitor::STATUS_ERROR => ['partial_outage', 'Content Check Failing'],
+                default => ['unknown', 'Pending Check'],
+            };
+
+            $items[] = [
+                'id' => "content-{$content->id}",
+                'category' => 'content',
+                'name' => PublicTextSanitizer::cleanRequired($content->name, 'Content Check'),
+                'status' => $status,
+                'status_label' => $label,
+                'last_checked_at' => $content->last_checked_at?->utc()->toISOString(),
+            ];
+        }
+
+        return $items;
     }
 }
