@@ -5,6 +5,8 @@ namespace App\Services\Monitoring;
 use App\Models\Incident;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
+use App\Services\Notifications\NotificationDispatcherService;
+use App\Services\Notifications\SecretRedactor;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -15,6 +17,7 @@ class MonitorCheckService
     public function __construct(
         private readonly MonitorUrlValidator $urlValidator,
         private readonly HttpProbeClient $httpProbeClient,
+        private readonly NotificationDispatcherService $notificationDispatcher,
     ) {}
 
     public function execute(int $monitorId): ?MonitorCheck
@@ -58,14 +61,15 @@ class MonitorCheckService
 
             $failureThreshold = max(1, (int) config('monitoring.failure_threshold', 2));
 
-            return DB::transaction(function () use (
+            /** @var array{check: MonitorCheck, monitor: Monitor, opened_incident: ?Incident, resolved_incident: ?Incident}|null $outcome */
+            $outcome = DB::transaction(function () use (
                 $monitorId,
                 $probeResult,
                 $checkedAt,
                 $isUp,
                 $errorMessage,
                 $failureThreshold,
-            ): ?MonitorCheck {
+            ): ?array {
                 $lockedMonitor = Monitor::query()->lockForUpdate()->find($monitorId);
 
                 if ($lockedMonitor === null || ! $lockedMonitor->is_active) {
@@ -82,6 +86,8 @@ class MonitorCheckService
                 ]);
 
                 $nextCheckAt = $checkedAt->copy()->addMinutes($lockedMonitor->check_interval);
+                $openedIncident = null;
+                $resolvedIncident = null;
 
                 if ($isUp) {
                     $lockedMonitor->update([
@@ -106,6 +112,7 @@ class MonitorCheckService
                             'status' => Incident::STATUS_RESOLVED,
                             'resolved_at' => $checkedAt,
                         ]);
+                        $resolvedIncident = $openIncident->fresh();
                     }
                 } else {
                     $newConsecutiveFailures = $lockedMonitor->consecutive_failures + 1;
@@ -130,7 +137,7 @@ class MonitorCheckService
                             ->first();
 
                         if ($existingOpenIncident === null) {
-                            Incident::query()->create([
+                            $openedIncident = Incident::query()->create([
                                 'monitor_id' => $lockedMonitor->id,
                                 'title' => "{$lockedMonitor->name} is down",
                                 'description' => $errorMessage,
@@ -142,13 +149,32 @@ class MonitorCheckService
                     }
                 }
 
-                return $check;
+                return [
+                    'check' => $check,
+                    'monitor' => $lockedMonitor->fresh(),
+                    'opened_incident' => $openedIncident,
+                    'resolved_incident' => $resolvedIncident,
+                ];
             });
+
+            if ($outcome === null) {
+                return null;
+            }
+
+            // Dispatch notifications AFTER transaction commit, completely isolated from monitoring success
+            $this->dispatchNotificationsSafely(
+                $outcome['monitor'],
+                $outcome['check'],
+                $outcome['opened_incident'],
+                $outcome['resolved_incident'],
+            );
+
+            return $outcome['check'];
         } catch (\Throwable $exception) {
             Log::error('Unexpected failure while executing monitor check.', [
                 'monitor_id' => $monitorId,
                 'exception' => $exception::class,
-                'message' => $exception->getMessage(),
+                'message' => SecretRedactor::sanitize($exception->getMessage()),
             ]);
 
             Monitor::query()
@@ -158,6 +184,29 @@ class MonitorCheckService
             throw $exception;
         } finally {
             $lock->release();
+        }
+    }
+
+    private function dispatchNotificationsSafely(
+        Monitor $monitor,
+        MonitorCheck $check,
+        ?Incident $openedIncident,
+        ?Incident $resolvedIncident,
+    ): void {
+        try {
+            if ($openedIncident !== null) {
+                $this->notificationDispatcher->dispatchMonitorDown($monitor, $openedIncident, $check);
+            }
+
+            if ($resolvedIncident !== null) {
+                $this->notificationDispatcher->dispatchMonitorRecovered($monitor, $resolvedIncident);
+            }
+        } catch (\Throwable $exception) {
+            Log::error('Notification dispatch failed without impacting monitoring check.', [
+                'monitor_id' => $monitor->id,
+                'exception' => $exception::class,
+                'message' => SecretRedactor::sanitize($exception->getMessage()),
+            ]);
         }
     }
 

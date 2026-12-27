@@ -6,6 +6,8 @@ use App\Services\Monitoring\CurlHttpProbeClient;
 use App\Services\Monitoring\DnsResolver;
 use App\Services\Monitoring\HttpProbeClient;
 use App\Services\Monitoring\NativeDnsResolver;
+use App\Services\Notifications\LaravelHttpTelegramClient;
+use App\Services\Notifications\TelegramClient;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -21,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(DnsResolver::class, NativeDnsResolver::class);
         $this->app->bind(HttpProbeClient::class, CurlHttpProbeClient::class);
+        $this->app->bind(TelegramClient::class, LaravelHttpTelegramClient::class);
     }
 
     /**
@@ -56,6 +59,14 @@ class AppServiceProvider extends ServiceProvider
                 ->by("check-now:{$monitorId}|{$request->ip()}")
                 ->response(static fn (Request $req, array $headers) => response()->json([
                     'message' => 'Too many manual check requests. Please wait a moment and try again.',
+                ], 429, $headers));
+        });
+
+        RateLimiter::for('notification-test', function (Request $request): Limit {
+            return Limit::perMinute(5)
+                ->by("notification-test:{$request->ip()}")
+                ->response(static fn (Request $req, array $headers) => response()->json([
+                    'message' => 'Too many test notification requests. Please wait a minute before trying again.',
                 ], 429, $headers));
         });
     }

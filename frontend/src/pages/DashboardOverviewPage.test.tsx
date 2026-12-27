@@ -10,6 +10,7 @@ import * as authService from '../services/authService'
 import * as healthService from '../services/healthService'
 import * as monitorService from '../services/monitorService'
 import * as monitoringService from '../services/monitoringService'
+import * as notificationService from '../services/notificationService'
 import type { AdminUser, DashboardOverviewResult } from '../types'
 
 const mockAdmin: AdminUser = {
@@ -105,6 +106,45 @@ describe('Stage 3 Dashboard UI', () => {
         total_monitors: 0,
         active_monitors: 0,
         paused_monitors: 0,
+      },
+    })
+    vi.spyOn(notificationService, 'fetchNotificationSettings').mockResolvedValue({
+      data: {
+        email_enabled: false,
+        email_recipient: null,
+        email_notify_down: true,
+        email_notify_recovered: true,
+        telegram_enabled: false,
+        telegram_chat_id: null,
+        telegram_notify_down: true,
+        telegram_notify_recovered: true,
+        notify_on_down: true,
+        notify_on_recovery: true,
+        max_retry_attempts: 3,
+        retry_backoff_seconds: 30,
+        updated_at: null,
+        server_config: {
+          mail_mailer: 'log',
+          mail_from_address: 'hello@example.com',
+          mail_from_name: 'UptimeWatch',
+          smtp_configured: false,
+          telegram_bot_configured: false,
+          telegram_default_chat_id: null,
+        },
+      },
+    })
+    vi.spyOn(notificationService, 'fetchNotificationLogs').mockResolvedValue({
+      data: [],
+      meta: {
+        current_page: 1,
+        last_page: 1,
+        per_page: 15,
+        total: 0,
+        from: null,
+        to: null,
+        sent_count: 0,
+        failed_count: 0,
+        pending_count: 0,
       },
     })
   })

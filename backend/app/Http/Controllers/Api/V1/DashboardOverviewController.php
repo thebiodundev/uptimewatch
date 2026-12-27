@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Incident;
 use App\Models\Monitor;
 use App\Models\MonitorCheck;
+use App\Models\NotificationLog;
+use App\Models\NotificationSetting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -182,10 +184,54 @@ class DashboardOverviewController extends Controller
             ];
         }
 
+        $latestNotificationLogs = NotificationLog::query()
+            ->with('monitor')
+            ->latest('created_at')
+            ->latest('id')
+            ->limit(5)
+            ->get();
+
+        foreach ($latestNotificationLogs as $log) {
+            $channelLabel = $log->channel === NotificationLog::CHANNEL_TELEGRAM ? 'Telegram' : 'Email';
+            $targetName = $log->monitor?->name ?? $log->recipient;
+            $eventLabel = match ($log->event_type) {
+                NotificationLog::EVENT_MONITOR_DOWN => 'outage alert',
+                NotificationLog::EVENT_MONITOR_RECOVERED => 'recovery alert',
+                default => 'test notification',
+            };
+
+            $recentActivity[] = [
+                'id' => "notification-{$log->id}",
+                'type' => 'notification',
+                'title' => match ($log->status) {
+                    NotificationLog::STATUS_SENT => "{$channelLabel} {$eventLabel} sent",
+                    NotificationLog::STATUS_FAILED => "{$channelLabel} {$eventLabel} failed",
+                    default => "{$channelLabel} {$eventLabel} queued",
+                },
+                'description' => $log->status === NotificationLog::STATUS_FAILED && $log->error_message
+                    ? "{$targetName} · {$log->error_message}"
+                    : "Recipient: {$log->recipient}",
+                'occurredAt' => ($log->sent_at ?? $log->created_at)->toISOString(),
+            ];
+        }
+
         usort(
             $recentActivity,
             static fn (array $a, array $b): int => strcmp($b['occurredAt'], $a['occurredAt']),
         );
+
+        $notificationSetting = NotificationSetting::current();
+        $notificationSentCount = NotificationLog::query()
+            ->where('status', NotificationLog::STATUS_SENT)
+            ->where('created_at', '>=', $since)
+            ->count();
+        $notificationFailedCount = NotificationLog::query()
+            ->where('status', NotificationLog::STATUS_FAILED)
+            ->where('created_at', '>=', $since)
+            ->count();
+        $notificationPendingCount = NotificationLog::query()
+            ->where('status', NotificationLog::STATUS_PENDING)
+            ->count();
 
         return response()->json([
             'range' => $range,
@@ -197,6 +243,13 @@ class DashboardOverviewController extends Controller
                 'down' => $downCount,
                 'unknown' => $unknownCount,
                 'overallUptimePercent' => $overallUptimePercent,
+            ],
+            'notifications' => [
+                'emailEnabled' => $notificationSetting->email_enabled,
+                'telegramEnabled' => $notificationSetting->telegram_enabled,
+                'sentCount' => $notificationSentCount,
+                'failedCount' => $notificationFailedCount,
+                'pendingCount' => $notificationPendingCount,
             ],
             'uptimeHistory' => $uptimeHistory,
             'responseTimeHistory' => $responseTimeHistory,

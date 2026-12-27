@@ -1,3 +1,5 @@
+import type { DashboardNotificationsSummary } from './notifications'
+
 export type TimeRange = '24h' | '7d' | '30d' | '90d'
 
 export type MonitorHealthStatus = 'operational' | 'down' | 'paused' | 'pending'
@@ -214,6 +216,7 @@ export interface ActivityItem {
 export interface DashboardOverviewData {
   range: TimeRange
   summary: DashboardSummary
+  notifications?: DashboardNotificationsSummary
   uptimeHistory: UptimeDataPoint[]
   responseTimeHistory: ResponseTimeDataPoint[]
   monitors: MonitorSummary[]

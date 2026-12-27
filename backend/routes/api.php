@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\IncidentController;
 use App\Http\Controllers\Api\V1\MonitorController;
 use App\Http\Controllers\Api\V1\MonitorHistoryController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class)->name('api.v1.health');
@@ -51,5 +52,20 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::prefix('incidents')->name('api.v1.incidents.')->group(function (): void {
         Route::get('/', [IncidentController::class, 'index'])->name('index');
         Route::get('/{incident}', [IncidentController::class, 'show'])->whereNumber('incident')->name('show');
+    });
+
+    Route::prefix('notifications')->name('api.v1.notifications.')->group(function (): void {
+        Route::get('/settings', [NotificationController::class, 'settings'])->name('settings.show');
+        Route::put('/settings', [NotificationController::class, 'updateSettings'])->name('settings.update');
+        Route::post('/test/email', [NotificationController::class, 'testEmail'])
+            ->middleware('throttle:notification-test')
+            ->name('test.email');
+        Route::post('/test/telegram', [NotificationController::class, 'testTelegram'])
+            ->middleware('throttle:notification-test')
+            ->name('test.telegram');
+        Route::get('/logs', [NotificationController::class, 'logs'])->name('logs.index');
+        Route::get('/logs/{log}', [NotificationController::class, 'showLog'])
+            ->whereNumber('log')
+            ->name('logs.show');
     });
 });

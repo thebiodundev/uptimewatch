@@ -1,4 +1,4 @@
-import { CheckCircle2, Plus, RefreshCw } from 'lucide-react'
+import { ArrowUpRight, Bell, CheckCircle2, Plus, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
@@ -116,6 +116,53 @@ export function DashboardOverviewPage() {
       )}
 
       <SummaryCards summary={overview?.summary} isLoading={isPending} isError={isError} />
+
+      {overview?.notifications && (
+        <Card className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-text-primary">
+              <Bell className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              Notifications
+            </span>
+            <Badge
+              tone={
+                overview.notifications.emailEnabled ||
+                overview.notifications.telegramEnabled
+                  ? 'ok'
+                  : 'neutral'
+              }
+              showDot
+            >
+              {overview.notifications.emailEnabled &&
+              overview.notifications.telegramEnabled
+                ? 'Email & Telegram active'
+                : overview.notifications.emailEnabled
+                  ? 'Email active'
+                  : overview.notifications.telegramEnabled
+                    ? 'Telegram active'
+                    : 'No channels enabled'}
+            </Badge>
+            <span className="text-text-muted tabular-nums">
+              {overview.notifications.sentCount} sent
+            </span>
+            {overview.notifications.failedCount > 0 && (
+              <Link to="/notifications?status=failed">
+                <Badge tone="error" showDot>
+                  {overview.notifications.failedCount} failed
+                </Badge>
+              </Link>
+            )}
+          </div>
+
+          <Link
+            to="/notifications"
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-accent transition-colors hover:text-accent-hover"
+          >
+            <span>Manage alerts</span>
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </Card>
+      )}
 
       <PerformanceCharts
         range={range}

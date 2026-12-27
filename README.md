@@ -2,35 +2,33 @@
 
 **Know when your website goes down.**
 
-UptimeWatch is a self-hosted website uptime monitoring application designed for a single administrator. It provides a clean, maintainable foundation for monitoring multiple websites, detecting downtime, tracking uptime and response times, reviewing incident history, sending email and Telegram alerts, and generating uptime reports.
+UptimeWatch is a self-hosted website uptime monitoring application designed for a single administrator. It monitors registered websites on configurable intervals with SSRF/DNS-rebinding protection, tracks uptime and response times, detects outages and recoveries via an incident state machine, and delivers queued Email (SMTP) and Telegram Bot notifications.
 
-> **Current stage:** Stage 2 — Administrator Authentication (Laravel Sanctum SPA cookie-based single-administrator authentication, CLI admin provisioning, protected routes, and Stage 1 foundation).
+> **Current stage:** Stage 6 — Email & Telegram Notification System (completed Stages 1–6: Foundation, Single-Admin Sanctum Auth, Dashboard UI, Website Management, Automated Monitoring Engine, and Queued Email & Telegram Notifications).
 
 ## Technology Stack
 
 ### Frontend
 - **React 19** + **TypeScript**
-- **Vite** (dev server on port `5173`, proxying `/api` to `http://127.0.0.1:8000`)
+- **Vite** (dev server on port `5173`, proxying `/api` and `/sanctum` to `http://127.0.0.1:8000`)
 - **Tailwind CSS v4** (`@tailwindcss/vite`)
 - **React Router**
-- **Axios**
-- **TanStack Query**
-- **Lucide React**
-- **Recharts** (installed for upcoming monitoring visualizations)
+- **Axios** + **TanStack Query**
+- **Lucide React** + **Recharts**
 - **Vitest** + **React Testing Library**
 - **Oxlint** + **Prettier**
 
 ### Backend
 - **Laravel 13** (PHP 8.3+)
 - **MySQL** (`uptimewatch` database)
-- **Laravel Eloquent**
-- **Laravel Sanctum** (installed and prepared for future administrator authentication)
-- **Laravel Database Queue** & **Laravel Scheduler** (prepared for future monitoring workers)
+- **Laravel Eloquent** + **Laravel Sanctum** (SPA cookie auth for a single administrator)
+- **Laravel Database Queue** & **Laravel Scheduler**
+- **Laravel Mail (SMTP)** + **Telegram Bot API**
 - **PHPUnit**
 
 ## Requirements
 
-- **PHP** 8.3+ with `pdo_mysql` extension
+- **PHP** 8.3+ with `pdo_mysql` and `curl` extensions
 - **Composer** 2.x
 - **Node.js** 22+ and **npm**
 - **MySQL** 8.0+ (running on `127.0.0.1:3306`)
@@ -46,14 +44,12 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-Update `backend/.env` with your local MySQL credentials if they differ from the defaults (`DB_DATABASE=uptimewatch`, `DB_USERNAME=root`, empty password), ensure the `uptimewatch` database exists in MySQL, and run Laravel's initial migrations:
+Update `backend/.env` with your local MySQL credentials (defaults: `DB_DATABASE=uptimewatch`, `DB_USERNAME=root`), optional SMTP settings (`MAIL_*`), and optional Telegram Bot credentials (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`). Ensure the `uptimewatch` database exists in MySQL, then migrate and provision the single administrator:
 
 ```bash
 php artisan migrate
 php artisan uptimewatch:create-admin
 ```
-
-The `uptimewatch:create-admin` command interactively creates the single administrator account (prompting for name, email, and confirmed password securely) and prevents creating additional accounts.
 
 ### 2. Frontend setup
 
@@ -63,29 +59,25 @@ npm install
 cp .env.example .env
 ```
 
-`frontend/.env` defaults to:
-
-```env
-VITE_API_BASE_URL=/api/v1
-```
-
 ## Development Commands
 
-Start the Laravel API server (port `8000`):
+Run all four processes in separate terminals during local development:
 
 ```bash
-cd backend
-php artisan serve --host=127.0.0.1 --port=8000
+# Terminal 1: Laravel API server (port 8000)
+cd backend && php artisan serve --host=127.0.0.1 --port=8000
+
+# Terminal 2: Vite frontend dev server (port 5173)
+cd frontend && npm run dev
+
+# Terminal 3: Laravel database queue worker (monitoring checks + Email/Telegram alerts)
+cd backend && php artisan queue:work database --sleep=3 --tries=3 --backoff=10 --timeout=60
+
+# Terminal 4: Laravel scheduler (dispatches due website checks every minute)
+cd backend && php artisan schedule:work
 ```
 
-In a second terminal, start the Vite frontend dev server (port `5173`):
-
-```bash
-cd frontend
-npm run dev
-```
-
-Open `http://localhost:5173` in your browser. Requests to `/api/v1/health` are automatically proxied by Vite to `http://127.0.0.1:8000/api/v1/health`.
+Open `http://localhost:5173` in your browser and sign in with your provisioned administrator account.
 
 ## Testing & Verification Commands
 
@@ -111,5 +103,5 @@ php artisan route:list # Inspect registered routes
 ## Documentation
 
 - [Architecture Guide](docs/ARCHITECTURE.md)
-- [Local Development Guide](docs/DEVELOPMENT.md)
+- [Local Development & Notification Setup Guide](docs/DEVELOPMENT.md)
 - [API Reference](docs/API.md)

@@ -18,4 +18,14 @@ export {
   useResumeMonitor,
   useUpdateMonitor,
 } from './useMonitors'
+export {
+  notificationLogsQueryKey,
+  notificationSettingsQueryKey,
+  notificationsRootQueryKey,
+  useNotificationLogs,
+  useNotificationSettings,
+  useSendTestEmail,
+  useSendTestTelegram,
+  useUpdateNotificationSettings,
+} from './useNotifications'
 export { useTheme } from './useTheme'

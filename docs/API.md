@@ -7,7 +7,7 @@
 - **Request headers:** Send `Accept: application/json` (and `Content-Type: application/json` for requests with a JSON body).
 - **Response format:** All API responses return valid UTF-8 JSON (`Content-Type: application/json`).
 - **Versioning:** All endpoints are prefixed with `/api/v1`.
-- **Security:** API responses never expose database credentials, environment variables, application keys, or internal server configuration.
+- **Security:** API responses never expose database credentials, SMTP passwords, Telegram bot tokens, application keys, or internal server configuration.
 
 ---
 
@@ -17,119 +17,154 @@ Errors under `/api/v1/*` always return JSON with a `message` field:
 
 | HTTP Status | Meaning | Example Body |
 | --- | --- | --- |
+| `401 Unauthorized` | Authentication required | `{"message": "Unauthenticated."}` |
+| `403 Forbidden` | Action not permitted | `{"message": "This action is unauthorized."}` |
 | `404 Not Found` | Endpoint or resource does not exist | `{"message": "Resource not found."}` |
 | `405 Method Not Allowed` | HTTP verb is not supported for the route | `{"message": "Method not allowed."}` |
-| `401 Unauthorized` | Authentication required (future stages) | `{"message": "Unauthenticated."}` |
-| `403 Forbidden` | Action not permitted (future stages) | `{"message": "This action is unauthorized."}` |
+| `409 Conflict` | Conflicting state (e.g., manual check already queued) | `{"message": "A check is already queued or running for this monitor."}` |
 | `422 Unprocessable Entity` | Request validation failed | `{"message": "...", "errors": {...}}` |
-| `429 Too Many Requests` | Rate limit exceeded (e.g. login attempts) | `{"message": "Too many login attempts. Please try again later."}` |
+| `429 Too Many Requests` | Rate limit exceeded | `{"message": "Too many attempts. Please try again later."}` |
 | `500 Internal Server Error` | Unexpected server failure | `{"message": "An unexpected server error occurred."}` |
 
 ---
 
-## Endpoints
+## Health & Authentication Endpoints
 
 ### Health Check
+- `GET /api/v1/health` — Public health probe (`{"status": "ok", "application": "UptimeWatch", "version": "1.0.0"}`).
 
-Verifies that the UptimeWatch backend API is reachable and operational.
-
-- **Method:** `GET`
-- **Path:** `/api/v1/health`
-- **Authentication:** None (public health check)
-
-#### Example Request
-
-```bash
-curl -i -H "Accept: application/json" http://127.0.0.1:8000/api/v1/health
-```
-
-#### Success Response (`200 OK`)
-
-```json
-{
-  "status": "ok",
-  "application": "UptimeWatch",
-  "version": "1.0.0"
-}
-```
-
-#### Response Fields
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `status` | `string` | Operational status indicator (`"ok"` when healthy) |
-| `application` | `string` | Application display name (`"UptimeWatch"`) |
-| `version` | `string` | Semantic version of the application (`"1.0.0"`) |
+### Sanctum SPA Authentication
+- `GET /sanctum/csrf-cookie` — Sets `XSRF-TOKEN` and session cookies (`204 No Content`).
+- `POST /api/v1/auth/login` — Authenticates the single administrator (`throttle:login`, regenerates session ID).
+- `GET /api/v1/auth/me` — Returns current administrator (`auth:sanctum`).
+- `POST /api/v1/auth/logout` — Invalidates session and rotates CSRF token (`auth:sanctum`).
 
 ---
 
-### Authentication (Laravel Sanctum SPA Cookies)
+## Monitoring & Incidents Endpoints (`auth:sanctum`)
 
-UptimeWatch uses first-party cookie-based SPA authentication via Laravel Sanctum. Public registration does not exist; the single administrator is provisioned via `php artisan uptimewatch:create-admin`.
+- `GET /api/v1/dashboard/overview?range=24h|7d|30d|90d` — Real-time summary metrics, uptime & response-time series, monitor rows, recent incidents, recent activity (checks, incidents, and notifications), and `notifications` summary counts (`emailEnabled`, `telegramEnabled`, `sentCount`, `failedCount`, `pendingCount`).
+- `GET /api/v1/monitors` — Paginated monitor list (`search`, `status=active|paused`, `per_page`).
+- `POST /api/v1/monitors` — Create monitor with strict SSRF & DNS validation.
+- `GET /api/v1/monitors/{monitor}` — View single monitor.
+- `PUT /api/v1/monitors/{monitor}` — Update monitor configuration.
+- `DELETE /api/v1/monitors/{monitor}` — Soft-delete monitor while preserving historical checks and incidents.
+- `PATCH /api/v1/monitors/{monitor}/pause` — Pause scheduled monitoring.
+- `PATCH /api/v1/monitors/{monitor}/resume` — Resume scheduled monitoring and schedule the next check.
+- `POST /api/v1/monitors/{monitor}/check-now` — Queue an immediate monitoring job (`202 Accepted`, rate-limited via `throttle:monitor-check-now`).
+- `GET /api/v1/monitors/{monitor}/checks` — Paginated check history for a monitor (`from`, `to`, `status=up|down`).
+- `GET /api/v1/monitors/{monitor}/incidents` — Paginated incidents for a monitor (`from`, `to`, `status=open|resolved`).
+- `GET /api/v1/checks` — Paginated global check history (`monitor_id`, `status`, `from`, `to`).
+- `GET /api/v1/incidents` — Paginated global incidents (`monitor_id`, `status`, `from`, `to`).
+- `GET /api/v1/incidents/{incident}` — Detailed incident view including monitor reference and outage duration.
 
-#### 1. Initialize CSRF Cookie
+---
 
-- **Method:** `GET`
-- **Path:** `/sanctum/csrf-cookie`
-- **Authentication:** None
-- **Response:** `204 No Content` with `XSRF-TOKEN` and session cookies set.
+## Notification Endpoints (`auth:sanctum`)
 
-#### 2. Administrator Login
+All notification endpoints require administrator authentication via Sanctum cookies and never return SMTP passwords or Telegram bot tokens.
 
-- **Method:** `POST`
-- **Path:** `/api/v1/auth/login`
-- **Authentication:** None (requires stateful CSRF cookie; rate-limited to 5 attempts/minute per email+IP and 20/minute per IP)
-- **Request Body:**
-  ```json
-  {
-    "email": "admin@example.com",
-    "password": "your-secure-password",
-    "remember": false
-  }
-  ```
-- **Success Response (`200 OK`):** Regenerates the session ID and returns:
-  ```json
-  {
-    "message": "Authenticated successfully.",
-    "user": {
-      "id": 1,
-      "name": "Administrator",
-      "email": "admin@example.com",
-      "created_at": "2026-12-27T09:00:00.000000Z"
-    }
-  }
-  ```
-- **Error Responses:**
-  - `401 Unauthorized`: `{"message": "Invalid email or password."}`
-  - `422 Unprocessable Entity`: Field validation errors (`email`, `password`, `remember`)
-  - `429 Too Many Requests`: `{"message": "Too many login attempts. Please try again later."}`
-
-#### 3. Current Authenticated Administrator
+### 1. Get Notification Settings
 
 - **Method:** `GET`
-- **Path:** `/api/v1/auth/me`
-- **Authentication:** Required (`auth:sanctum`)
+- **Path:** `/api/v1/notifications/settings`
 - **Success Response (`200 OK`):**
   ```json
   {
-    "user": {
-      "id": 1,
-      "name": "Administrator",
-      "email": "admin@example.com",
-      "created_at": "2026-12-27T09:00:00.000000Z"
+    "data": {
+      "email_enabled": true,
+      "email_recipient": "admin@example.com",
+      "email_notify_down": true,
+      "email_notify_recovered": true,
+      "telegram_enabled": false,
+      "telegram_chat_id": "123456789",
+      "telegram_notify_down": true,
+      "telegram_notify_recovered": true,
+      "notify_on_down": true,
+      "notify_on_recovery": true,
+      "max_retry_attempts": 3,
+      "retry_backoff_seconds": 30,
+      "updated_at": "2026-12-27T11:30:00.000000Z",
+      "server_config": {
+        "mail_mailer": "smtp",
+        "mail_from_address": "alerts@example.com",
+        "mail_from_name": "UptimeWatch",
+        "smtp_configured": true,
+        "telegram_bot_configured": true,
+        "telegram_default_chat_id": "123456789"
+      }
     }
   }
   ```
-- **Error Response (`401 Unauthorized`):** `{"message": "Unauthenticated."}`
 
-#### 4. Administrator Logout
+### 2. Update Notification Settings
 
-- **Method:** `POST`
-- **Path:** `/api/v1/auth/logout`
-- **Authentication:** Required (`auth:sanctum`)
-- **Success Response (`200 OK`):** Invalidates the session, rotates the CSRF token, clears remember cookies, and returns:
+- **Method:** `PUT`
+- **Path:** `/api/v1/notifications/settings`
+- **Request Body:**
   ```json
   {
-    "message": "Logged out successfully."
+    "email_enabled": true,
+    "email_recipient": "admin@example.com",
+    "email_notify_down": true,
+    "email_notify_recovered": true,
+    "telegram_enabled": true,
+    "telegram_chat_id": "123456789",
+    "telegram_notify_down": true,
+    "telegram_notify_recovered": true,
+    "max_retry_attempts": 3,
+    "retry_backoff_seconds": 30
   }
   ```
+- **Validation Rules:**
+  - `email_recipient` is required and must be a valid email when `email_enabled` is `true`.
+  - `telegram_chat_id` is required (unless `TELEGRAM_CHAT_ID` is set in `.env`) and must match `/^-?\d{5,20}$/` when `telegram_enabled` is `true`.
+  - `max_retry_attempts`: integer `1..5`.
+  - `retry_backoff_seconds`: integer `10..600`.
+- **Success Response (`200 OK`):** Updated settings resource with `"message": "Notification settings updated successfully."`.
+
+### 3. Queue Test Email Notification
+
+- **Method:** `POST`
+- **Path:** `/api/v1/notifications/test/email`
+- **Rate Limit:** `5` requests per minute per IP (`throttle:notification-test`).
+- **Request Body (optional override):**
+  ```json
+  {
+    "recipient": "admin@example.com"
+  }
+  ```
+- **Success Response (`202 Accepted`):** Creates a `pending` `NotificationLog` record and dispatches `SendEmailNotificationJob`.
+
+### 4. Queue Test Telegram Notification
+
+- **Method:** `POST`
+- **Path:** `/api/v1/notifications/test/telegram`
+- **Rate Limit:** `5` requests per minute per IP (`throttle:notification-test`).
+- **Request Body (optional override):**
+  ```json
+  {
+    "chat_id": "123456789"
+  }
+  ```
+- **Preconditions:** Returns `422 Unprocessable Entity` if `TELEGRAM_BOT_TOKEN` is not configured in `backend/.env` or no valid chat ID is supplied.
+- **Success Response (`202 Accepted`):** Creates a `pending` `NotificationLog` record and dispatches `SendTelegramNotificationJob`.
+
+### 5. List Notification Logs
+
+- **Method:** `GET`
+- **Path:** `/api/v1/notifications/logs`
+- **Query Parameters:**
+  - `page` (default `1`), `per_page` (`1..100`, default `15`)
+  - `channel`: `email` | `telegram`
+  - `status`: `pending` | `sent` | `failed`
+  - `event_type`: `monitor_down` | `monitor_recovered` | `test`
+  - `search`: filters by recipient, subject, message, or monitor name
+  - `from`, `to`: ISO date/time filters
+- **Success Response (`200 OK`):** Paginated list of sanitized `NotificationLog` resources plus `meta` counts (`sent_count`, `failed_count`, `pending_count`).
+
+### 6. Show Notification Log
+
+- **Method:** `GET`
+- **Path:** `/api/v1/notifications/logs/{log}`
+- **Success Response (`200 OK`):** Single sanitized `NotificationLog` resource.

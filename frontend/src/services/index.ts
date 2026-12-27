@@ -19,3 +19,10 @@ export {
   createEmptyDashboardOverview,
   fetchDashboardOverview,
 } from './monitoringService'
+export {
+  fetchNotificationLogs,
+  fetchNotificationSettings,
+  sendTestEmail,
+  sendTestTelegram,
+  updateNotificationSettings,
+} from './notificationService'
