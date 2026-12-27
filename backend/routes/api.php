@@ -15,6 +15,9 @@ use App\Http\Controllers\Api\V1\StatusPageStructureController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class)->name('api.v1.health');
+Route::get('/health/ready', [HealthController::class, 'ready'])
+    ->middleware('throttle:public-status')
+    ->name('api.v1.health.ready');
 
 // Unauthenticated, read-only public status page endpoints (rate-limited)
 Route::prefix('public/status-pages')

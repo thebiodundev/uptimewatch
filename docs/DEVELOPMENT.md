@@ -249,7 +249,12 @@ STATUS_PAGE_PUBLIC_RATE_LIMIT=60
 2. Open **Manage** (`/status-pages/:id`) to add **Service Groups**, assign existing monitors (and optionally set customer-facing display names), and configure **Branding & Settings** (organization name, colors, SEO metadata, and PNG/JPEG/WebP logo).
 3. Click **Preview** (`/status-pages/:id/preview`) to inspect the rendered page while it remains unpublished (the public URL `/status/<slug>` returns `404` until published).
 4. Click **Publish Page** to make `/status/<slug>` accessible without authentication.
-5. Use the **Public Incidents** and **Maintenance** tabs to publish customer-safe incident updates, resolutions, and timezone-aware scheduled maintenance windows (stored in UTC and formatted in the selected display timezone).
+5. Use the **Public Incidents** and **Maintenance** tabs to publish customer-safe incident updates, resolutions, and timezone-aware scheduled maintenance windows. Maintenance `datetime-local` inputs operate in the selected IANA timezone (e.g., `Africa/Lagos`, `Europe/London`, `America/New_York`, `Asia/Dubai`), convert to UTC on save, reject nonexistent DST spring-forward gaps, and resolve ambiguous fall-back times to the earlier occurrence.
+
+For full production deployment, security hardening, and backup/restore runbooks, see:
+- [Production Deployment Guide](PRODUCTION_DEPLOYMENT.md)
+- [Security Architecture & Audit Report](SECURITY.md)
+- [Backup & Recovery Guide](BACKUP_AND_RECOVERY.md)
 
 ---
 

@@ -445,14 +445,27 @@ describe('Stage 8 Status Pages (Admin & Public UI)', () => {
       )
     })
 
-    // Switch to Maintenance tab
+    // Switch to Maintenance tab, change timezone to Africa/Lagos, confirm wall-clock preserved
     await user.click(screen.getByRole('tab', { name: /maintenance/i }))
+    const startInput = screen.getByLabelText(/planned start/i) as HTMLInputElement
+    const endInput = screen.getByLabelText(/planned end/i) as HTMLInputElement
+    const originalStartValue = startInput.value
+    const originalEndValue = endInput.value
+
+    await user.selectOptions(
+      screen.getByLabelText('Maintenance timezone'),
+      'Africa/Lagos',
+    )
+    // Changing timezone must NOT silently shift wall-clock input values
+    expect(startInput.value).toBe(originalStartValue)
+    expect(endInput.value).toBe(originalEndValue)
+
     await user.type(screen.getByLabelText('Maintenance title'), 'DB Upgrade')
     await user.click(screen.getByRole('button', { name: /schedule maintenance/i }))
     await waitFor(() => {
       expect(createMaintSpy).toHaveBeenCalledWith(
         1,
-        expect.objectContaining({ title: 'DB Upgrade', timezone: 'UTC' }),
+        expect.objectContaining({ title: 'DB Upgrade', timezone: 'Africa/Lagos' }),
       )
     })
   })

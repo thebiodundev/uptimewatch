@@ -8,6 +8,7 @@ use App\Http\Requests\Api\V1\UpdateMonitorRequest;
 use App\Http\Resources\MonitorResource;
 use App\Jobs\CheckMonitorJob;
 use App\Models\Monitor;
+use App\Services\Notifications\SecretRedactor;
 use App\Services\Reports\ReportCacheVersion;
 use App\Services\StatusPages\StatusPageCacheVersion;
 use Illuminate\Http\JsonResponse;
@@ -207,7 +208,7 @@ class MonitorController extends Controller
             Log::error('Failed to dispatch manual monitor check.', [
                 'monitor_id' => $monitor->id,
                 'exception' => $exception::class,
-                'message' => $exception->getMessage(),
+                'message' => SecretRedactor::sanitize($exception->getMessage()),
             ]);
 
             Monitor::query()

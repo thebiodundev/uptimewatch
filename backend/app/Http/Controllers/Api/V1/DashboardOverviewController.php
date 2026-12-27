@@ -8,8 +8,10 @@ use App\Models\Monitor;
 use App\Models\MonitorCheck;
 use App\Models\NotificationLog;
 use App\Models\NotificationSetting;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class DashboardOverviewController extends Controller
 {
@@ -29,75 +31,92 @@ class DashboardOverviewController extends Controller
 
         $monitors = Monitor::query()->latest('id')->get();
         $activeMonitors = $monitors->where('is_active', true);
-        $activeMonitorIds = $activeMonitors->pluck('id');
+        $activeMonitorIds = $activeMonitors->pluck('id')->all();
+        $allMonitorIds = $monitors->pluck('id')->all();
 
         $operationalCount = $activeMonitors->where('current_status', Monitor::STATUS_UP)->count();
         $downCount = $activeMonitors->where('current_status', Monitor::STATUS_DOWN)->count();
         $unknownCount = $activeMonitors->where('current_status', Monitor::STATUS_UNKNOWN)->count();
 
-        $rangeChecks = MonitorCheck::query()
-            ->whereIn('monitor_id', $activeMonitorIds)
-            ->where('checked_at', '>=', $since)
-            ->orderBy('checked_at')
-            ->get(['id', 'monitor_id', 'status', 'http_status_code', 'response_time_ms', 'error_message', 'checked_at']);
+        // Single SQL bucketed aggregation for active monitors (avoids loading raw checks into PHP memory)
+        $uptimeHistory = [];
+        $responseTimeHistory = [];
+        $totalChecks = 0;
+        $successfulChecks = 0;
 
-        $totalChecks = $rangeChecks->count();
-        $successfulChecks = $rangeChecks->where('status', MonitorCheck::STATUS_UP)->count();
+        if ($activeMonitorIds !== []) {
+            $driver = DB::connection()->getDriverName();
+            $bucketExpr = $this->sqlBucketExpression($driver, $range);
+            $labelFormat = $range === '24h' ? 'H:00' : 'M j';
+
+            $bucketRows = MonitorCheck::query()
+                ->whereIn('monitor_id', $activeMonitorIds)
+                ->where('checked_at', '>=', $since)
+                ->selectRaw("{$bucketExpr} as bucket_key")
+                ->selectRaw('COUNT(*) as total_checks')
+                ->selectRaw("SUM(CASE WHEN status = 'up' THEN 1 ELSE 0 END) as successful_checks")
+                ->selectRaw('AVG(response_time_ms) as avg_rt')
+                ->selectRaw('COUNT(response_time_ms) as rt_samples')
+                ->groupByRaw($bucketExpr)
+                ->orderByRaw('bucket_key ASC')
+                ->get();
+
+            foreach ($bucketRows as $row) {
+                $bucketTotal = (int) $row->total_checks;
+                $bucketUp = (int) $row->successful_checks;
+                $totalChecks += $bucketTotal;
+                $successfulChecks += $bucketUp;
+
+                $bucketTime = CarbonImmutable::parse((string) $row->bucket_key, 'UTC');
+
+                $uptimeHistory[] = [
+                    'timestamp' => $bucketTime->toISOString(),
+                    'label' => $bucketTime->format($labelFormat),
+                    'uptimePercent' => round(($bucketUp / max(1, $bucketTotal)) * 100, 2),
+                ];
+
+                if ((int) $row->rt_samples > 0 && $row->avg_rt !== null) {
+                    $responseTimeHistory[] = [
+                        'timestamp' => $bucketTime->toISOString(),
+                        'label' => $bucketTime->format($labelFormat),
+                        'responseTimeMs' => (int) round((float) $row->avg_rt),
+                    ];
+                }
+            }
+        }
+
         $overallUptimePercent = $totalChecks > 0
             ? round(($successfulChecks / $totalChecks) * 100, 2)
             : null;
 
-        // Group checks into chronological time buckets for Uptime & Response Time charts
-        $bucketFormat = $range === '24h' ? 'Y-m-d H:00' : 'Y-m-d';
-        $labelFormat = $range === '24h' ? 'H:00' : 'M j';
+        // Single SQL GROUP BY monitor_id for per-monitor uptime across displayed monitors
+        $displayedMonitors = $monitors->take(50);
+        $displayedIds = $displayedMonitors->pluck('id')->all();
+        $perMonitorAgg = [];
 
-        $groupedByBucket = $rangeChecks->groupBy(
-            static fn (MonitorCheck $check): string => $check->checked_at->format($bucketFormat),
-        );
+        if ($displayedIds !== []) {
+            $monitorStatsRows = MonitorCheck::query()
+                ->whereIn('monitor_id', $displayedIds)
+                ->where('checked_at', '>=', $since)
+                ->selectRaw('monitor_id')
+                ->selectRaw('COUNT(*) as total_checks')
+                ->selectRaw("SUM(CASE WHEN status = 'up' THEN 1 ELSE 0 END) as successful_checks")
+                ->groupBy('monitor_id')
+                ->get();
 
-        $uptimeHistory = [];
-        $responseTimeHistory = [];
-
-        foreach ($groupedByBucket as $bucketKey => $checksInBucket) {
-            $first = $checksInBucket->first();
-            $bucketTotal = $checksInBucket->count();
-            $bucketUp = $checksInBucket->where('status', MonitorCheck::STATUS_UP)->count();
-
-            $uptimeHistory[] = [
-                'timestamp' => $first->checked_at->toISOString(),
-                'label' => $first->checked_at->format($labelFormat),
-                'uptimePercent' => round(($bucketUp / $bucketTotal) * 100, 2),
-            ];
-
-            $latencyChecks = $checksInBucket->filter(
-                static fn (MonitorCheck $check): bool => $check->response_time_ms !== null,
-            );
-
-            if ($latencyChecks->isNotEmpty()) {
-                $responseTimeHistory[] = [
-                    'timestamp' => $first->checked_at->toISOString(),
-                    'label' => $first->checked_at->format($labelFormat),
-                    'responseTimeMs' => (int) round((float) $latencyChecks->avg('response_time_ms')),
+            foreach ($monitorStatsRows as $statRow) {
+                $perMonitorAgg[(int) $statRow->monitor_id] = [
+                    'total' => (int) $statRow->total_checks,
+                    'up' => (int) $statRow->successful_checks,
                 ];
             }
         }
 
-        // Per-monitor uptime across all non-deleted monitors for the selected range
-        $allMonitorChecks = MonitorCheck::query()
-            ->whereIn('monitor_id', $monitors->pluck('id'))
-            ->where('checked_at', '>=', $since)
-            ->get(['monitor_id', 'status']);
-
-        $checksByMonitor = $allMonitorChecks->groupBy('monitor_id');
-
-        $monitorRows = $monitors->take(50)->map(static function (Monitor $monitor) use ($checksByMonitor): array {
-            $items = $checksByMonitor->get($monitor->id);
-            $uptimePercent = null;
-
-            if ($items !== null && $items->isNotEmpty()) {
-                $upCount = $items->where('status', MonitorCheck::STATUS_UP)->count();
-                $uptimePercent = round(($upCount / $items->count()) * 100, 2);
-            }
+        $monitorRows = $displayedMonitors->map(static function (Monitor $monitor) use ($perMonitorAgg): array {
+            $stat = $perMonitorAgg[$monitor->id] ?? null;
+            $uptimePercent = ($stat !== null && $stat['total'] > 0)
+                ? round(($stat['up'] / $stat['total']) * 100, 2)
+                : null;
 
             $status = ! $monitor->is_active
                 ? 'paused'
@@ -121,33 +140,37 @@ class DashboardOverviewController extends Controller
             ];
         })->values()->all();
 
-        $recentIncidents = Incident::query()
-            ->whereHas('monitor')
-            ->with('monitor')
-            ->latest('started_at')
-            ->latest('id')
-            ->limit(5)
-            ->get()
-            ->map(static fn (Incident $incident): array => [
-                'id' => $incident->id,
-                'monitorId' => $incident->monitor_id,
-                'monitorName' => $incident->monitor?->name ?? 'Monitor',
-                'status' => $incident->status === Incident::STATUS_OPEN ? 'ongoing' : 'resolved',
-                'summary' => $incident->description ?? $incident->title,
-                'startedAt' => $incident->started_at->toISOString(),
-                'resolvedAt' => $incident->resolved_at?->toISOString(),
-                'durationSeconds' => $incident->durationSeconds(),
-            ])
-            ->values()
-            ->all();
+        $recentIncidents = $allMonitorIds === []
+            ? []
+            : Incident::query()
+                ->whereIn('monitor_id', $allMonitorIds)
+                ->with('monitor')
+                ->latest('started_at')
+                ->latest('id')
+                ->limit(5)
+                ->get()
+                ->map(static fn (Incident $incident): array => [
+                    'id' => $incident->id,
+                    'monitorId' => $incident->monitor_id,
+                    'monitorName' => $incident->monitor?->name ?? 'Monitor',
+                    'status' => $incident->status === Incident::STATUS_OPEN ? 'ongoing' : 'resolved',
+                    'summary' => $incident->description ?? $incident->title,
+                    'startedAt' => $incident->started_at->toISOString(),
+                    'resolvedAt' => $incident->resolved_at?->toISOString(),
+                    'durationSeconds' => $incident->durationSeconds(),
+                ])
+                ->values()
+                ->all();
 
-        $latestChecks = MonitorCheck::query()
-            ->whereHas('monitor')
-            ->with('monitor')
-            ->latest('checked_at')
-            ->latest('id')
-            ->limit(8)
-            ->get();
+        $latestChecks = $allMonitorIds === []
+            ? collect()
+            : MonitorCheck::query()
+                ->whereIn('monitor_id', $allMonitorIds)
+                ->with('monitor')
+                ->latest('checked_at')
+                ->latest('id')
+                ->limit(8)
+                ->get();
 
         $recentActivity = [];
 
@@ -221,17 +244,13 @@ class DashboardOverviewController extends Controller
         );
 
         $notificationSetting = NotificationSetting::current();
-        $notificationSentCount = NotificationLog::query()
-            ->where('status', NotificationLog::STATUS_SENT)
-            ->where('created_at', '>=', $since)
-            ->count();
-        $notificationFailedCount = NotificationLog::query()
-            ->where('status', NotificationLog::STATUS_FAILED)
-            ->where('created_at', '>=', $since)
-            ->count();
-        $notificationPendingCount = NotificationLog::query()
-            ->where('status', NotificationLog::STATUS_PENDING)
-            ->count();
+
+        // Single conditional aggregation query for notification summary counts
+        $notifAgg = NotificationLog::query()
+            ->selectRaw('SUM(CASE WHEN status = ? AND created_at >= ? THEN 1 ELSE 0 END) as sent_count', [NotificationLog::STATUS_SENT, $since])
+            ->selectRaw('SUM(CASE WHEN status = ? AND created_at >= ? THEN 1 ELSE 0 END) as failed_count', [NotificationLog::STATUS_FAILED, $since])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as pending_count', [NotificationLog::STATUS_PENDING])
+            ->first();
 
         return response()->json([
             'range' => $range,
@@ -247,9 +266,9 @@ class DashboardOverviewController extends Controller
             'notifications' => [
                 'emailEnabled' => $notificationSetting->email_enabled,
                 'telegramEnabled' => $notificationSetting->telegram_enabled,
-                'sentCount' => $notificationSentCount,
-                'failedCount' => $notificationFailedCount,
-                'pendingCount' => $notificationPendingCount,
+                'sentCount' => (int) ($notifAgg->sent_count ?? 0),
+                'failedCount' => (int) ($notifAgg->failed_count ?? 0),
+                'pendingCount' => (int) ($notifAgg->pending_count ?? 0),
             ],
             'uptimeHistory' => $uptimeHistory,
             'responseTimeHistory' => $responseTimeHistory,
@@ -257,5 +276,18 @@ class DashboardOverviewController extends Controller
             'recentIncidents' => $recentIncidents,
             'recentActivity' => array_slice($recentActivity, 0, 8),
         ]);
+    }
+
+    private function sqlBucketExpression(string $driver, string $range): string
+    {
+        if ($driver === 'sqlite') {
+            return $range === '24h'
+                ? "strftime('%Y-%m-%d %H:00:00', checked_at)"
+                : "strftime('%Y-%m-%d 00:00:00', checked_at)";
+        }
+
+        return $range === '24h'
+            ? "DATE_FORMAT(checked_at, '%Y-%m-%d %H:00:00')"
+            : "DATE_FORMAT(checked_at, '%Y-%m-%d 00:00:00')";
     }
 }

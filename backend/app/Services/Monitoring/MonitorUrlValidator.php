@@ -25,6 +25,9 @@ class MonitorUrlValidator
         'metadata',
         'metadata.google.internal',
         'metadata.goog',
+        'metadata.azure.com',
+        'metadata.packet.net',
+        'instance-data',
         'host.docker.internal',
         'gateway.docker.internal',
     ];
@@ -256,11 +259,21 @@ class MonitorUrlValidator
             return true;
         }
 
-        // IPv4-mapped IPv6 (::ffff:0:0/96)
-        if (str_starts_with($hex, '00000000000000000000ffff')) {
+        // IPv4-mapped IPv6 (::ffff:0:0/96) and deprecated IPv4-compatible (::/96)
+        if (str_starts_with($hex, '00000000000000000000ffff') || str_starts_with($hex, '000000000000000000000000')) {
             $ipv4Packed = substr($packed, 12, 4);
 
             return $this->isBlockedIpv4($ipv4Packed);
+        }
+
+        // NAT64 well-known prefix (64:ff9b::/96) encapsulating IPv4
+        if (str_starts_with($hex, '0064ff9b0000000000000000')) {
+            return true;
+        }
+
+        // 6to4 (2002::/16) and Teredo (2001:0000::/32) tunneling ranges
+        if (str_starts_with($hex, '2002') || str_starts_with($hex, '20010000')) {
+            return true;
         }
 
         $firstByte = ord($packed[0]);
@@ -271,8 +284,8 @@ class MonitorUrlValidator
             return true;
         }
 
-        // Link-local fe80::/10
-        if ($firstByte === 0xFE && ($secondByte & 0xC0) === 0x80) {
+        // Link-local fe80::/10 and deprecated site-local fec0::/10
+        if ($firstByte === 0xFE && (($secondByte & 0xC0) === 0x80 || ($secondByte & 0xC0) === 0xC0)) {
             return true;
         }
 

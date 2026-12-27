@@ -4,13 +4,19 @@ namespace App\Http\Requests\Api\V1;
 
 use App\Models\MaintenanceWindow;
 use App\Models\StatusPage;
+use App\Services\StatusPages\MaintenanceTimezoneService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
+use InvalidArgumentException;
 
 class StoreMaintenanceWindowRequest extends FormRequest
 {
+    private ?CarbonImmutable $resolvedStartUtc = null;
+
+    private ?CarbonImmutable $resolvedEndUtc = null;
+
     public function authorize(): bool
     {
         return $this->user() !== null;
@@ -47,27 +53,56 @@ class StoreMaintenanceWindowRequest extends FormRequest
                 return;
             }
 
+            $tzService = app(MaintenanceTimezoneService::class);
             $tz = (string) $this->input('timezone', 'UTC');
-            try {
-                $start = $this->parseToUtc((string) $this->input('scheduled_start_at'), $tz);
-                $end = $this->parseToUtc((string) $this->input('scheduled_end_at'), $tz);
 
+            $start = null;
+            $end = null;
+
+            try {
+                $start = $tzService->parseLocalToUtc((string) $this->input('scheduled_start_at'), $tz)['utc'];
+            } catch (InvalidArgumentException $exception) {
+                $validator->errors()->add('scheduled_start_at', $exception->getMessage());
+            }
+
+            try {
+                $end = $tzService->parseLocalToUtc((string) $this->input('scheduled_end_at'), $tz)['utc'];
+            } catch (InvalidArgumentException $exception) {
+                $validator->errors()->add('scheduled_end_at', $exception->getMessage());
+            }
+
+            if ($start !== null && $end !== null) {
                 if ($end->lessThanOrEqualTo($start)) {
                     $validator->errors()->add('scheduled_end_at', 'The planned end time must be after the planned start time.');
+                } else {
+                    $this->resolvedStartUtc = $start;
+                    $this->resolvedEndUtc = $end;
                 }
-            } catch (\Throwable) {
-                $validator->errors()->add('scheduled_start_at', 'Provide valid start and end timestamps.');
             }
         });
     }
 
-    public function parseToUtc(string $value, string $timezone): CarbonImmutable
+    public function startUtc(): CarbonImmutable
     {
-        // If input carries explicit timezone offset or trailing Z, preserve it; otherwise interpret in $timezone
-        if (preg_match('/(Z|[+-]\d{2}:?\d{2})$/i', trim($value)) === 1) {
-            return CarbonImmutable::parse($value)->utc();
+        if ($this->resolvedStartUtc !== null) {
+            return $this->resolvedStartUtc;
         }
 
-        return CarbonImmutable::parse($value, $timezone)->utc();
+        $tzService = app(MaintenanceTimezoneService::class);
+        $tz = (string) $this->input('timezone', 'UTC');
+
+        return $this->resolvedStartUtc = $tzService->parseLocalToUtc((string) $this->input('scheduled_start_at'), $tz)['utc'];
+    }
+
+    public function endUtc(): CarbonImmutable
+    {
+        if ($this->resolvedEndUtc !== null) {
+            return $this->resolvedEndUtc;
+        }
+
+        $tzService = app(MaintenanceTimezoneService::class);
+        $tz = (string) $this->input('timezone', 'UTC');
+
+        return $this->resolvedEndUtc = $tzService->parseLocalToUtc((string) $this->input('scheduled_end_at'), $tz)['utc'];
     }
 }

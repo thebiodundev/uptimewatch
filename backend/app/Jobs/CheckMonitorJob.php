@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Monitor;
 use App\Services\Monitoring\MonitorCheckService;
+use App\Services\Notifications\SecretRedactor;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
@@ -49,7 +50,7 @@ class CheckMonitorJob implements ShouldQueue
         Log::error('CheckMonitorJob failed permanently.', [
             'monitor_id' => $this->monitorId,
             'exception' => $exception::class,
-            'message' => $exception->getMessage(),
+            'message' => SecretRedactor::sanitize($exception->getMessage()),
         ]);
 
         Monitor::query()

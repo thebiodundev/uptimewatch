@@ -4,7 +4,7 @@
 
 UptimeWatch is a self-hosted website uptime monitoring application designed for a single administrator. It monitors registered websites on configurable intervals with SSRF/DNS-rebinding protection, tracks uptime and response times, detects outages and recoveries via an incident state machine, delivers queued Email (SMTP) and Telegram Bot notifications, generates real-data availability reports and PDF/CSV exports, and publishes branded public status pages.
 
-> **Current stage:** Stage 8 — Public Status Pages (completed Stages 1–8: Foundation, Single-Admin Sanctum Auth, Dashboard UI, Website Management, Automated Monitoring Engine, Queued Email & Telegram Notifications, Reports & Analytics, and Public Status Pages).
+> **Current stage:** Stage 9 — Production Hardening & Reliability (completed Stages 1–9: Foundation, Single-Admin Sanctum Auth, Dashboard UI, Website Management, Automated Monitoring Engine, Queued Email & Telegram Notifications, Reports & Analytics, Public Status Pages, and Production Hardening).
 
 ## Technology Stack
 
@@ -106,3 +106,6 @@ php artisan route:list # Inspect registered routes
 - [Architecture Guide](docs/ARCHITECTURE.md)
 - [Local Development & Notification Setup Guide](docs/DEVELOPMENT.md)
 - [API Reference](docs/API.md)
+- [Security Architecture & Audit Report](docs/SECURITY.md)
+- [Production Deployment Guide](docs/PRODUCTION_DEPLOYMENT.md)
+- [Backup & Recovery Guide](docs/BACKUP_AND_RECOVERY.md)

@@ -37,6 +37,7 @@ class CurlHttpProbeClient implements HttpProbeClient
             CURLOPT_HEADER => false,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_MAXREDIRS => 0,
+            CURLOPT_DNS_CACHE_TIMEOUT => 0,
             CURLOPT_TIMEOUT => $effectiveTimeout,
             CURLOPT_CONNECTTIMEOUT => $connectTimeout,
             CURLOPT_SSL_VERIFYPEER => true,
@@ -82,6 +83,12 @@ class CurlHttpProbeClient implements HttpProbeClient
             $options[CURLOPT_PROTOCOLS_STR] = 'http,https';
         } elseif (defined('CURLOPT_PROTOCOLS')) {
             $options[CURLOPT_PROTOCOLS] = CURLPROTO_HTTP | CURLPROTO_HTTPS;
+        }
+
+        if (defined('CURLOPT_REDIR_PROTOCOLS_STR')) {
+            $options[CURLOPT_REDIR_PROTOCOLS_STR] = 'http,https';
+        } elseif (defined('CURLOPT_REDIR_PROTOCOLS')) {
+            $options[CURLOPT_REDIR_PROTOCOLS] = CURLPROTO_HTTP | CURLPROTO_HTTPS;
         }
 
         curl_setopt_array($handle, $options);

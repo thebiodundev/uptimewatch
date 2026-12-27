@@ -41,28 +41,20 @@ import type {
   IncidentRecord,
   IncidentUpdateStatus,
 } from '../types'
-import { cn, formatApiError, formatDateTime } from '../utils'
+import {
+  SUPPORTED_MAINTENANCE_TIMEZONES,
+  cn,
+  formatApiError,
+  formatDateTime,
+  formatWallClockInTimeZone,
+  getDefaultMaintenanceTimeZone,
+} from '../utils'
 
 type ManageTab = 'services' | 'branding' | 'incidents' | 'maintenance'
 
-const COMMON_TIMEZONES = [
-  'UTC',
-  'America/New_York',
-  'America/Chicago',
-  'America/Denver',
-  'America/Los_Angeles',
-  'Europe/London',
-  'Europe/Paris',
-  'Europe/Berlin',
-  'Africa/Lagos',
-  'Asia/Tokyo',
-  'Asia/Singapore',
-  'Australia/Sydney',
-]
-
-function defaultLocalDateTime(hoursFromNow: number): string {
-  const date = new Date(Date.now() + hoursFromNow * 3_600_000)
-  return date.toISOString().slice(0, 16)
+function defaultMaintenanceWallClock(hoursFromNow: number, timeZone: string): string {
+  const target = new Date(Date.now() + hoursFromNow * 3_600_000)
+  return formatWallClockInTimeZone(target, timeZone)
 }
 
 export function StatusPageManagePage() {
@@ -143,12 +135,20 @@ export function StatusPageManagePage() {
     >
   >({})
 
-  // Maintenance form state
+  // Maintenance form state (initialized in administrator's local IANA wall-clock time;
+  // changing the timezone dropdown preserves the user's intended wall-clock digits)
+  const [editingMaintId, setEditingMaintId] = useState<number | null>(null)
+  const [maintTimezone, setMaintTimezone] = useState(() =>
+    getDefaultMaintenanceTimeZone(),
+  )
   const [maintTitle, setMaintTitle] = useState('')
   const [maintDesc, setMaintDesc] = useState('')
-  const [maintStart, setMaintStart] = useState(() => defaultLocalDateTime(1))
-  const [maintEnd, setMaintEnd] = useState(() => defaultLocalDateTime(3))
-  const [maintTimezone, setMaintTimezone] = useState('UTC')
+  const [maintStart, setMaintStart] = useState(() =>
+    defaultMaintenanceWallClock(1, getDefaultMaintenanceTimeZone()),
+  )
+  const [maintEnd, setMaintEnd] = useState(() =>
+    defaultMaintenanceWallClock(3, getDefaultMaintenanceTimeZone()),
+  )
   const [maintServiceIds, setMaintServiceIds] = useState<number[]>([])
 
   if (pageId === null) {
@@ -386,23 +386,34 @@ export function StatusPageManagePage() {
     }
   }
 
-  async function handleCreateMaintenance(event: FormEvent) {
+  async function handleSaveMaintenance(event: FormEvent) {
     event.preventDefault()
     if (!statusPage || !maintTitle.trim()) return
     setFeedback(null)
     try {
-      const res = await mutations.createMaintenance.mutateAsync({
-        statusPageId: statusPage.id,
-        payload: {
-          title: maintTitle.trim(),
-          description: maintDesc.trim() || null,
-          scheduled_start_at: maintStart,
-          scheduled_end_at: maintEnd,
-          timezone: maintTimezone,
-          is_public: true,
-          service_ids: maintServiceIds,
-        },
-      })
+      const payload = {
+        title: maintTitle.trim(),
+        description: maintDesc.trim() || null,
+        scheduled_start_at: maintStart,
+        scheduled_end_at: maintEnd,
+        timezone: maintTimezone,
+        is_public: true,
+        service_ids: maintServiceIds,
+      }
+
+      const res =
+        editingMaintId !== null
+          ? await mutations.updateMaintenance.mutateAsync({
+              statusPageId: statusPage.id,
+              maintenanceId: editingMaintId,
+              payload,
+            })
+          : await mutations.createMaintenance.mutateAsync({
+              statusPageId: statusPage.id,
+              payload,
+            })
+
+      setEditingMaintId(null)
       setMaintTitle('')
       setMaintDesc('')
       setMaintServiceIds([])
@@ -1293,11 +1304,29 @@ export function StatusPageManagePage() {
       {activeTab === 'maintenance' && (
         <div className="space-y-5">
           <Card className="p-5">
-            <h2 className="text-sm font-semibold text-text-primary">
-              Schedule Maintenance Window
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-text-primary">
+                {editingMaintId !== null
+                  ? 'Edit Maintenance Window'
+                  : 'Schedule Maintenance Window'}
+              </h2>
+              {editingMaintId !== null && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setEditingMaintId(null)
+                    setMaintTitle('')
+                    setMaintDesc('')
+                    setMaintServiceIds([])
+                  }}
+                >
+                  Cancel edit
+                </Button>
+              )}
+            </div>
             <form
-              onSubmit={(event) => void handleCreateMaintenance(event)}
+              onSubmit={(event) => void handleSaveMaintenance(event)}
               className="mt-3 space-y-3"
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1316,7 +1345,7 @@ export function StatusPageManagePage() {
                   onChange={(event) => setMaintTimezone(event.target.value)}
                   className="h-9 rounded-lg border border-border bg-bg-subtle px-2.5 text-xs text-text-primary"
                 >
-                  {COMMON_TIMEZONES.map((tz) => (
+                  {SUPPORTED_MAINTENANCE_TIMEZONES.map((tz) => (
                     <option key={tz} value={tz}>
                       {tz}
                     </option>
@@ -1405,10 +1434,18 @@ export function StatusPageManagePage() {
                 type="submit"
                 variant="primary"
                 size="sm"
-                disabled={mutations.createMaintenance.isPending || !maintTitle.trim()}
+                disabled={
+                  mutations.createMaintenance.isPending ||
+                  mutations.updateMaintenance.isPending ||
+                  !maintTitle.trim()
+                }
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Schedule Maintenance</span>
+                <span>
+                  {editingMaintId !== null
+                    ? 'Update Maintenance'
+                    : 'Schedule Maintenance'}
+                </span>
               </Button>
             </form>
           </Card>
@@ -1453,6 +1490,21 @@ export function StatusPageManagePage() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       {window.status !== 'completed' && window.status !== 'cancelled' && (
                         <>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              setEditingMaintId(window.id)
+                              setMaintTitle(window.title)
+                              setMaintDesc(window.description ?? '')
+                              setMaintTimezone(window.timezone)
+                              setMaintStart(window.scheduled_start_local)
+                              setMaintEnd(window.scheduled_end_local)
+                              setMaintServiceIds(window.service_ids)
+                            }}
+                          >
+                            Edit
+                          </Button>
                           <Button
                             variant="secondary"
                             size="sm"

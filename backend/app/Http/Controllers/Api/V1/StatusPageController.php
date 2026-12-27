@@ -29,6 +29,15 @@ class StatusPageController extends Controller
 
         $query = StatusPage::query()
             ->withCount('services')
+            ->with([
+                'groups' => static fn ($q) => $q->where('is_visible', true)->with([
+                    'services' => static fn ($sq) => $sq->where('is_visible', true)->with('monitor'),
+                ]),
+                'maintenanceWindows' => static fn ($q) => $q
+                    ->where('is_public', true)
+                    ->where('status', '!=', \App\Models\MaintenanceWindow::STATUS_CANCELLED)
+                    ->with('services'),
+            ])
             ->latest('id');
 
         if ($search !== '') {

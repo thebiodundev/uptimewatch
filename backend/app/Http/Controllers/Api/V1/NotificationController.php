@@ -153,9 +153,14 @@ class NotificationController extends Controller
 
         $paginator = $query->paginate($perPage);
 
-        $sentCount = NotificationLog::query()->where('status', NotificationLog::STATUS_SENT)->count();
-        $failedCount = NotificationLog::query()->where('status', NotificationLog::STATUS_FAILED)->count();
-        $pendingCount = NotificationLog::query()->where('status', NotificationLog::STATUS_PENDING)->count();
+        $statusCounts = NotificationLog::query()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $sentCount = (int) ($statusCounts[NotificationLog::STATUS_SENT] ?? 0);
+        $failedCount = (int) ($statusCounts[NotificationLog::STATUS_FAILED] ?? 0);
+        $pendingCount = (int) ($statusCounts[NotificationLog::STATUS_PENDING] ?? 0);
 
         return response()->json([
             'data' => NotificationLogResource::collection($paginator->items())->resolve(),

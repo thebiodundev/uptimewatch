@@ -4,6 +4,7 @@ namespace App\Services\Monitoring;
 
 use App\Jobs\CheckMonitorJob;
 use App\Models\Monitor;
+use App\Services\Notifications\SecretRedactor;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -38,7 +39,7 @@ class MonitorSchedulerService
                 Log::error('Failed to dispatch scheduled monitor check job.', [
                     'monitor_id' => $monitorId,
                     'exception' => $exception::class,
-                    'message' => $exception->getMessage(),
+                    'message' => SecretRedactor::sanitize($exception->getMessage()),
                 ]);
 
                 Monitor::query()

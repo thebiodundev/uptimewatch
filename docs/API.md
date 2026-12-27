@@ -30,8 +30,9 @@ Errors under `/api/v1/*` always return JSON with a `message` field:
 
 ## Health & Authentication Endpoints
 
-### Health Check
-- `GET /api/v1/health` — Public health probe (`{"status": "ok", "application": "UptimeWatch", "version": "1.0.0"}`).
+### Health Check (Liveness vs Readiness)
+- `GET /api/v1/health` — Public **application liveness** probe (`{"status": "ok", "application": "UptimeWatch", "version": "1.0.0"}`). Fast, zero DB queries, never exposes environment or infrastructure metadata.
+- `GET /api/v1/health/ready` — Public **dependency readiness** probe (rate-limited `throttle:public-status`). Verifies `application`, `database` (`SELECT 1`), `queue` (connection & table availability), and `scheduler` (heartbeat from `uptimewatch:dispatch-checks`). Returns HTTP `200` (`status: "ok"` or `"degraded"` when scheduler heartbeat is stale/not started) or HTTP `503 Service Unavailable` (`status: "unhealthy"`) when the database or queue backend is unreachable. Never leaks credentials, paths, or exception details.
 
 ### Sanctum SPA Authentication
 - `GET /sanctum/csrf-cookie` — Sets `XSRF-TOKEN` and session cookies (`204 No Content`).

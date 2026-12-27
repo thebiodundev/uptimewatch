@@ -1,6 +1,6 @@
 # UptimeWatch Architecture
 
-This document describes the architecture of **UptimeWatch** through **Stage 8** (Foundation, Single-Admin Authentication, Dashboard UI, Website Management, Automated Monitoring Engine, Email & Telegram Notifications, Reports & Analytics, and Public Status Pages).
+This document describes the architecture of **UptimeWatch** through **Stage 9** (Foundation, Single-Admin Authentication, Dashboard UI, Website Management, Automated Monitoring Engine, Email & Telegram Notifications, Reports & Analytics, Public Status Pages, and Production Hardening & Reliability).
 
 ## High-Level Topology
 
@@ -136,7 +136,16 @@ Laravel Scheduler (every minute: uptimewatch:dispatch-checks)
 - **`status_pages`** has many **`status_page_groups`**, many **`status_page_services`**, and many **`maintenance_windows`**.
 - **`status_page_groups`** organizes **`status_page_services`** in explicit `display_order`; each service links one **`monitor`** (`unique(status_page_id, monitor_id)`) with optional public `display_name`, `description`, and `is_visible` flag.
 - **`incidents`** is extended with `is_public`, `public_title`, `public_description`, and `public_resolution_message`, and has many **`incident_updates`** (`status`, `message`, `is_public`).
-- **`maintenance_windows`** stores `scheduled_start_at` and `scheduled_end_at` in **UTC** alongside the administrator's display `timezone`, linked to affected services via `maintenance_window_service`.
+- **`maintenance_windows`** stores `scheduled_start_at` and `scheduled_end_at` in **UTC** alongside the administrator's display `timezone`, linked to affected services via `maintenance_window_service`. `MaintenanceTimezoneService` validates IANA timezones, **rejects nonexistent DST spring-forward local times** with `422`, and **deterministically resolves ambiguous DST fall-back times** to the earlier (pre-transition DST) UTC instant. Frontend `datetime-local` fields format wall-clock values in the chosen IANA timezone (never UTC `.toISOString()`) and preserve wall-clock inputs when switching timezones.
+
+---
+
+## Production Hardening & Operational Readiness (Stage 9)
+
+- **HTTP Security Headers (`SecurityHeadersMiddleware`):** Emits `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and conditional `Strict-Transport-Security` over HTTPS.
+- **SQL-Aggregated Dashboard & Bounded Queries:** `DashboardOverviewController` aggregates check history and notification counts directly in SQL (`GROUP BY` buckets and monitor IDs), `NotificationController::logs()` uses a single `GROUP BY status` count query, and `StatusPageController::index()` eager-loads visible groups, services, monitors, and maintenance windows to prevent N+1 queries.
+- **Operational Health Probes:** `GET /api/v1/health` (liveness) is separated from `GET /api/v1/health/ready` (database, queue, and scheduler heartbeat readiness).
+- **Private Local Backups (`php artisan uptimewatch:backup`):** Stores compressed MySQL dumps and uploaded status page logos under `storage/app/private/backups` with `0700`/`0600` permissions and temporary `0600` MySQL option files (never exposing `DB_PASSWORD` in process arguments). See [SECURITY.md](SECURITY.md), [PRODUCTION_DEPLOYMENT.md](PRODUCTION_DEPLOYMENT.md), and [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md).
 
 ### Deterministic Status Aggregation Rules (`StatusAggregationService`)
 - **Service level:**

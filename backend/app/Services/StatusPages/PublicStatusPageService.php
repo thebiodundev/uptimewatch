@@ -415,15 +415,24 @@ class PublicStatusPageService
     public function computeOverallForAdmin(StatusPage $page): array
     {
         $now = CarbonImmutable::now('UTC');
-        $groups = $this->loadVisibleGroupsWithServices($page);
-        $visibleServices = $groups->flatMap(static fn (StatusPageGroup $g) => $g->services)->values();
+        $groups = $page->relationLoaded('groups')
+            ? $page->groups->filter(static fn (StatusPageGroup $g): bool => (bool) $g->is_visible)
+            : $this->loadVisibleGroupsWithServices($page);
 
-        $activeMaintenances = $page->maintenanceWindows()
-            ->where('is_public', true)
-            ->where('status', '!=', MaintenanceWindow::STATUS_CANCELLED)
-            ->with('services')
-            ->get()
-            ->filter(static fn (MaintenanceWindow $w): bool => $w->isActiveAt($now));
+        $visibleServices = $groups
+            ->flatMap(static fn (StatusPageGroup $g) => $g->services->filter(static fn (StatusPageService $s): bool => (bool) $s->is_visible))
+            ->values();
+
+        $maintenanceCollection = $page->relationLoaded('maintenanceWindows')
+            ? $page->maintenanceWindows
+            : $page->maintenanceWindows()
+                ->where('is_public', true)
+                ->where('status', '!=', MaintenanceWindow::STATUS_CANCELLED)
+                ->with('services')
+                ->get();
+
+        $activeMaintenances = $maintenanceCollection
+            ->filter(static fn (MaintenanceWindow $w): bool => $w->is_public && $w->status !== MaintenanceWindow::STATUS_CANCELLED && $w->isActiveAt($now));
 
         $servicesUnderMaintenance = [];
         $hasGlobalMaint = false;

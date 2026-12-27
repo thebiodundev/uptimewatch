@@ -7,6 +7,7 @@ use App\Http\Requests\Api\V1\StoreMaintenanceWindowRequest;
 use App\Models\MaintenanceWindow;
 use App\Models\StatusPage;
 use App\Models\StatusPageService;
+use App\Services\StatusPages\MaintenanceTimezoneService;
 use App\Services\StatusPages\PublicTextSanitizer;
 use App\Services\StatusPages\StatusPageCacheVersion;
 use Illuminate\Http\JsonResponse;
@@ -14,6 +15,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 class MaintenanceWindowController extends Controller
 {
+    public function __construct(
+        private readonly MaintenanceTimezoneService $timezoneService,
+    ) {}
     public function index(StatusPage $statusPage): JsonResponse
     {
         $windows = $statusPage->maintenanceWindows()
@@ -32,8 +36,8 @@ class MaintenanceWindowController extends Controller
     {
         $validated = $request->validated();
         $tz = (string) $validated['timezone'];
-        $startUtc = $request->parseToUtc((string) $validated['scheduled_start_at'], $tz);
-        $endUtc = $request->parseToUtc((string) $validated['scheduled_end_at'], $tz);
+        $startUtc = $request->startUtc();
+        $endUtc = $request->endUtc();
 
         $window = $statusPage->maintenanceWindows()->create([
             'title' => PublicTextSanitizer::cleanRequired($validated['title']),
@@ -69,8 +73,8 @@ class MaintenanceWindowController extends Controller
 
         $validated = $request->validated();
         $tz = (string) $validated['timezone'];
-        $startUtc = $request->parseToUtc((string) $validated['scheduled_start_at'], $tz);
-        $endUtc = $request->parseToUtc((string) $validated['scheduled_end_at'], $tz);
+        $startUtc = $request->startUtc();
+        $endUtc = $request->endUtc();
 
         $maintenance->update([
             'title' => PublicTextSanitizer::cleanRequired($validated['title']),
@@ -155,10 +159,10 @@ class MaintenanceWindowController extends Controller
             'description' => $window->description,
             'scheduled_start_at' => $window->scheduled_start_at->utc()->toISOString(),
             'scheduled_end_at' => $window->scheduled_end_at->utc()->toISOString(),
-            'scheduled_start_local' => $window->scheduled_start_at->copy()->setTimezone($tz)->format('Y-m-d\TH:i'),
-            'scheduled_end_local' => $window->scheduled_end_at->copy()->setTimezone($tz)->format('Y-m-d\TH:i'),
-            'scheduled_start_display' => $window->scheduled_start_at->copy()->setTimezone($tz)->format('M j, Y H:i T'),
-            'scheduled_end_display' => $window->scheduled_end_at->copy()->setTimezone($tz)->format('M j, Y H:i T'),
+            'scheduled_start_local' => $this->timezoneService->formatForDateTimeLocalInput($window->scheduled_start_at, $tz),
+            'scheduled_end_local' => $this->timezoneService->formatForDateTimeLocalInput($window->scheduled_end_at, $tz),
+            'scheduled_start_display' => $this->timezoneService->formatForDisplay($window->scheduled_start_at, $tz),
+            'scheduled_end_display' => $this->timezoneService->formatForDisplay($window->scheduled_end_at, $tz),
             'timezone' => $tz,
             'status' => $window->status,
             'effective_status' => $window->effectiveStatus(),
