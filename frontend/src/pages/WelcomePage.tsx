@@ -10,9 +10,9 @@ const foundationPillars = [
   },
   {
     icon: Layers,
-    title: 'Versioned API Architecture',
+    title: 'Versioned API & Sanctum Auth',
     description:
-      'Backed by Laravel 13 under /api/v1 with JSON error handling and Sanctum prepared for upcoming authentication.',
+      'Backed by Laravel 13 under /api/v1 with JSON error handling and Sanctum SPA cookie-based administrator authentication.',
   },
   {
     icon: SlidersHorizontal,
@@ -27,7 +27,7 @@ export function WelcomePage() {
     <div className="flex flex-1 flex-col justify-center gap-10">
       <section className="mx-auto flex max-w-3xl flex-col items-center text-center">
         <Badge tone="neutral" className="mb-6">
-          Stage 1 · Project Foundation
+          UptimeWatch · Administrator Console Foundation
         </Badge>
 
         <BrandLogo size="lg" showWordmark={false} className="mb-5" />

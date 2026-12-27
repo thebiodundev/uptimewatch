@@ -4,7 +4,7 @@
 
 UptimeWatch is a self-hosted website uptime monitoring application designed for a single administrator. It provides a clean, maintainable foundation for monitoring multiple websites, detecting downtime, tracking uptime and response times, reviewing incident history, sending email and Telegram alerts, and generating uptime reports.
 
-> **Current stage:** Stage 1 — Project Foundation (initial architecture, health check API, theme system, and testing/documentation baseline).
+> **Current stage:** Stage 2 — Administrator Authentication (Laravel Sanctum SPA cookie-based single-administrator authentication, CLI admin provisioning, protected routes, and Stage 1 foundation).
 
 ## Technology Stack
 
@@ -50,7 +50,10 @@ Update `backend/.env` with your local MySQL credentials if they differ from the 
 
 ```bash
 php artisan migrate
+php artisan uptimewatch:create-admin
 ```
+
+The `uptimewatch:create-admin` command interactively creates the single administrator account (prompting for name, email, and confirmed password securely) and prevents creating additional accounts.
 
 ### 2. Frontend setup
 

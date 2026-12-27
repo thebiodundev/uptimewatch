@@ -45,6 +45,7 @@ composer install
 cp .env.example .env
 php artisan key:generate
 php artisan migrate
+php artisan uptimewatch:create-admin
 ```
 
 Verify `backend/.env` contains:
@@ -61,7 +62,8 @@ DB_DATABASE=uptimewatch
 DB_USERNAME=root
 DB_PASSWORD=
 
-SANCTUM_STATEFUL_DOMAINS=localhost:5173,127.0.0.1:5173
+SANCTUM_STATEFUL_DOMAINS=localhost:5173,127.0.0.1:5173,localhost,127.0.0.1
+CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 ```
 
 Start the Laravel development server:
@@ -104,7 +106,7 @@ Start the Vite development server:
 npm run dev
 ```
 
-Vite runs on `http://localhost:5173` and proxies all `/api/*` requests to `http://127.0.0.1:8000`.
+Vite runs on `http://localhost:5173` and proxies `/api/*` and `/sanctum/*` requests to `http://127.0.0.1:8000`.
 
 Verify the proxied endpoint:
 

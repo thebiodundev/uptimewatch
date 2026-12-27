@@ -1,4 +1,5 @@
 export { AppShell } from './AppShell'
+export { AuthProvider } from './AuthProvider'
 export { Footer } from './Footer'
 export { Header } from './Header'
 export { ThemeProvider } from './ThemeProvider'

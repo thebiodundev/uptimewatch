@@ -3,10 +3,18 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ThemeProvider } from '../components/layout'
+import { AuthProvider, ThemeProvider } from '../components/layout'
 import { THEME_STORAGE_KEY, createQueryClient } from '../lib'
 import { AppRoutes } from '../routes'
+import * as authService from '../services/authService'
 import * as healthService from '../services/healthService'
+
+const mockAdmin = {
+  id: 1,
+  name: 'Site Admin',
+  email: 'admin@example.com',
+  created_at: '2026-12-27T09:00:00.000000Z',
+}
 
 function mockMatchMedia(prefersDark: boolean) {
   Object.defineProperty(window, 'matchMedia', {
@@ -30,9 +38,11 @@ function renderApp(initialEntries: string[] = ['/']) {
   return render(
     <QueryClientProvider client={testQueryClient}>
       <ThemeProvider>
-        <MemoryRouter initialEntries={initialEntries}>
-          <AppRoutes />
-        </MemoryRouter>
+        <AuthProvider>
+          <MemoryRouter initialEntries={initialEntries}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>,
   )
@@ -44,6 +54,7 @@ describe('WelcomePage', () => {
     delete document.documentElement.dataset.theme
     document.documentElement.classList.remove('dark')
     mockMatchMedia(false)
+    vi.spyOn(authService, 'fetchCurrentUser').mockResolvedValue(mockAdmin)
   })
 
   afterEach(() => {
@@ -68,7 +79,7 @@ describe('WelcomePage', () => {
     renderApp()
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'UptimeWatch' }),
+      await screen.findByRole('heading', { level: 1, name: 'UptimeWatch' }),
     ).toBeInTheDocument()
     expect(screen.getByText('Know when your website goes down.')).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(/checking backend api status/i)
@@ -122,6 +133,7 @@ describe('WelcomePage', () => {
 
     const { unmount } = renderApp()
 
+    await screen.findByRole('heading', { level: 1, name: 'UptimeWatch' })
     expect(document.documentElement.dataset.theme).toBe('light')
 
     const darkToggle = screen.getByRole('button', {
@@ -135,17 +147,18 @@ describe('WelcomePage', () => {
     unmount()
 
     renderApp()
+    await screen.findByRole('heading', { level: 1, name: 'UptimeWatch' })
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(
       screen.getByRole('button', { name: /switch to light mode/i }),
     ).toBeInTheDocument()
   })
 
-  it('renders a 404 page for unknown routes', () => {
+  it('renders a 404 page for unknown routes', async () => {
     renderApp(['/unknown-route'])
 
     expect(
-      screen.getByRole('heading', { level: 1, name: /page not found/i }),
+      await screen.findByRole('heading', { level: 1, name: /page not found/i }),
     ).toBeInTheDocument()
   })
 })

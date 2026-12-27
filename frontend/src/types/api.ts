@@ -1,3 +1,5 @@
+export type ValidationErrors = Record<string, string[]>
+
 export interface HealthResponse {
   status: 'ok' | string
   application: string
@@ -6,4 +8,5 @@ export interface HealthResponse {
 
 export interface ApiErrorResponse {
   message?: string
+  errors?: ValidationErrors
 }

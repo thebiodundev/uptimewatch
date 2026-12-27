@@ -1,5 +1,30 @@
 import { isAxiosError } from 'axios'
-import type { ApiErrorResponse } from '../types'
+import type { ApiErrorResponse, ValidationErrors } from '../types'
+
+export function extractValidationErrors(error: unknown): ValidationErrors {
+  if (!isAxiosError<ApiErrorResponse>(error) || error.response?.status !== 422) {
+    return {}
+  }
+
+  const errors = error.response.data?.errors
+  if (!errors || typeof errors !== 'object') {
+    return {}
+  }
+
+  const normalized: ValidationErrors = {}
+  for (const [field, messages] of Object.entries(errors)) {
+    if (Array.isArray(messages)) {
+      const validMessages = messages.filter(
+        (msg): msg is string => typeof msg === 'string' && msg.trim().length > 0,
+      )
+      if (validMessages.length > 0) {
+        normalized[field] = validMessages
+      }
+    }
+  }
+
+  return normalized
+}
 
 export function formatApiError(error: unknown): string {
   if (isAxiosError<ApiErrorResponse>(error)) {
@@ -7,6 +32,12 @@ export function formatApiError(error: unknown): string {
       const serverMessage = error.response.data?.message
       if (typeof serverMessage === 'string' && serverMessage.trim().length > 0) {
         return serverMessage
+      }
+      if (error.response.status === 419) {
+        return 'Security token expired. Please try again.'
+      }
+      if (error.response.status === 429) {
+        return 'Too many attempts. Please wait a moment and try again.'
       }
       return `Backend API responded with HTTP ${error.response.status}.`
     }
@@ -22,5 +53,5 @@ export function formatApiError(error: unknown): string {
     return error.message
   }
 
-  return 'An unexpected error occurred while checking the backend API.'
+  return 'An unexpected error occurred while communicating with the backend API.'
 }

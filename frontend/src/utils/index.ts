@@ -1,2 +1,2 @@
 export { cn } from './cn'
-export { formatApiError } from './formatError'
+export { extractValidationErrors, formatApiError } from './formatError'

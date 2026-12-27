@@ -5,6 +5,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->statefulApi();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
@@ -65,7 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
-            if ($exception instanceof ValidationException) {
+            if ($exception instanceof ValidationException || $exception instanceof HttpResponseException) {
                 return null;
             }
 
@@ -75,7 +76,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
                 return response()->json([
                     'message' => $exception->getMessage() !== '' ? $exception->getMessage() : $defaultMessage,
-                ], $status);
+                ], $status, $exception->getHeaders());
             }
 
             return response()->json([

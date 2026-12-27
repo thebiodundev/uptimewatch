@@ -70,7 +70,7 @@ The backend lives in `backend/` and preserves the standard Laravel 13 directory 
 - **Versioned API routing (`backend/bootstrap/app.php`)**: `withRouting()` registers `routes/api.php` with `apiPrefix: 'api/v1'`.
 - **Controllers (`backend/app/Http/Controllers/Api/V1/`)**: Version-namespaced controllers keep endpoint logic modular (starting with invokable `HealthController`).
 - **JSON error handling (`backend/bootstrap/app.php`)**: Requests under `api/*` always render consistent JSON error responses (`404`, `405`, `401`, `403`, `422`, `500`) and never expose database credentials, environment variables, secrets, or internal server configuration.
-- **Authentication readiness**: `laravel/sanctum` v4 is installed with `config/sanctum.php`, `SANCTUM_STATEFUL_DOMAINS` configured for local port `5173`, and the `personal_access_tokens` migration already applied. No login or user-management endpoints are implemented in Stage 1.
+- **Authentication (`Laravel Sanctum SPA Cookies`)**: `$middleware->statefulApi()` enables encrypted HTTP-only `SameSite=Lax` cookie sessions and CSRF protection across `/sanctum/csrf-cookie` and `/api/v1/auth/*`. Login is protected by the `throttle:login` rate limiter and regenerates the session ID on success; logout invalidates the session and rotates the CSRF token. Administrator provisioning is CLI-only via `php artisan uptimewatch:create-admin`, which enforces the single-administrator constraint.
 
 ---
 
