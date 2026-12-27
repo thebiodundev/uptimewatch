@@ -1,11 +1,6 @@
 import { Globe2, History, Pencil, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
-import {
-  AdvancedMonitoringNav,
-  formatAdvancedStatusLabel,
-  formatShortDateTime,
-  getAdvancedStatusBadgeClass,
-} from '../components/advanced-monitoring/AdvancedMonitoringNav'
+import { AdvancedMonitoringNav } from '../components/advanced-monitoring/AdvancedMonitoringNav'
 import { Button, Card, Skeleton } from '../components/ui'
 import {
   useAdvancedMonitoringMutations,
@@ -13,6 +8,11 @@ import {
   useDomainMonitors,
 } from '../hooks'
 import type { DomainMonitorRecord } from '../types'
+import {
+  formatAdvancedStatusLabel,
+  formatShortDateTime,
+  getAdvancedStatusBadgeClass,
+} from '../utils/advancedMonitoring'
 
 const DOMAIN_STATUS_FILTERS = [
   { value: 'all', label: 'All Statuses' },

@@ -9,17 +9,17 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
-import {
-  AdvancedMonitoringNav,
-  formatAdvancedStatusLabel,
-  formatShortDateTime,
-  getAdvancedStatusBadgeClass,
-} from '../components/advanced-monitoring/AdvancedMonitoringNav'
+import { AdvancedMonitoringNav } from '../components/advanced-monitoring/AdvancedMonitoringNav'
 import { Button, Card, Skeleton } from '../components/ui'
 import { useAdvancedMonitoringMutations, useAdvancedOverview } from '../hooks'
 import type { AdvancedAlertPolicies } from '../types'
+import {
+  formatAdvancedStatusLabel,
+  formatShortDateTime,
+  getAdvancedStatusBadgeClass,
+} from '../utils/advancedMonitoring'
 
 const POLICY_ITEMS: Array<{
   key: keyof AdvancedAlertPolicies
@@ -68,20 +68,17 @@ export function AdvancedMonitoringOverviewPage() {
   const { data, isLoading, isError, refetch } = useAdvancedOverview()
   const { updateAlertPolicies } = useAdvancedMonitoringMutations()
 
-  const [policies, setPolicies] = useState<AdvancedAlertPolicies | null>(null)
+  const [draftPolicies, setDraftPolicies] = useState<AdvancedAlertPolicies | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (data?.alert_policies) {
-      setPolicies(data.alert_policies)
-    }
-  }, [data?.alert_policies])
+  const policies = draftPolicies ?? data?.alert_policies ?? null
 
   const handleSavePolicies = async () => {
     if (!policies) return
     setFeedback(null)
     try {
       const res = await updateAlertPolicies.mutateAsync(policies)
+      setDraftPolicies(null)
       setFeedback(res.message)
     } catch {
       setFeedback('Failed to save advanced alert policies.')
@@ -337,9 +334,10 @@ export function AdvancedMonitoringOverviewPage() {
                         type="checkbox"
                         checked={policies[key]}
                         onChange={(e) =>
-                          setPolicies((prev) =>
-                            prev ? { ...prev, [key]: e.target.checked } : prev,
-                          )
+                          setDraftPolicies((prev) => {
+                            const base = prev ?? data?.alert_policies
+                            return base ? { ...base, [key]: e.target.checked } : null
+                          })
                         }
                         className="mt-0.5 h-4 w-4 rounded border-border accent-accent"
                       />

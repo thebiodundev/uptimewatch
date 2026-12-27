@@ -9,12 +9,7 @@ import {
   X,
 } from 'lucide-react'
 import { useState } from 'react'
-import {
-  AdvancedMonitoringNav,
-  formatAdvancedStatusLabel,
-  formatShortDateTime,
-  getAdvancedStatusBadgeClass,
-} from '../components/advanced-monitoring/AdvancedMonitoringNav'
+import { AdvancedMonitoringNav } from '../components/advanced-monitoring/AdvancedMonitoringNav'
 import { Button, Card, Skeleton } from '../components/ui'
 import {
   useAdvancedMonitoringMutations,
@@ -22,6 +17,11 @@ import {
   useContentMonitors,
 } from '../hooks'
 import type { ContentMonitorRecord, ContentRuleType } from '../types'
+import {
+  formatAdvancedStatusLabel,
+  formatShortDateTime,
+  getAdvancedStatusBadgeClass,
+} from '../utils/advancedMonitoring'
 
 const RULE_OPTIONS: Array<{ value: ContentRuleType; label: string; hint: string }> = [
   {

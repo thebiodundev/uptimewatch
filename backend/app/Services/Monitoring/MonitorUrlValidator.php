@@ -7,10 +7,8 @@ use Illuminate\Support\Str;
 /**
  * Validates website monitor URLs against SSRF, private networks, and malformed inputs.
  *
- * IMPORTANT FOR STAGE 5:
- * Even though monitor URLs are strictly validated when saved in Stage 4,
- * Stage 5's monitoring engine MUST re-resolve and revalidate DNS and every
- * HTTP redirect destination immediately before issuing outbound requests
+ * Outbound HTTP probes, TLS certificate inspections, and content monitoring checks
+ * call resolveAndValidate() immediately before connecting and pin the validated IP
  * to defend against DNS rebinding and redirect-based SSRF attacks.
  */
 class MonitorUrlValidator

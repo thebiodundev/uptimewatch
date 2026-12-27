@@ -10,15 +10,15 @@ import {
   X,
 } from 'lucide-react'
 import { useState } from 'react'
-import {
-  AdvancedMonitoringNav,
-  formatAdvancedStatusLabel,
-  formatShortDateTime,
-  getAdvancedStatusBadgeClass,
-} from '../components/advanced-monitoring/AdvancedMonitoringNav'
+import { AdvancedMonitoringNav } from '../components/advanced-monitoring/AdvancedMonitoringNav'
 import { Button, Card, Skeleton } from '../components/ui'
 import { useAdvancedMonitoringMutations, useDnsHistory, useDnsMonitors } from '../hooks'
 import type { DnsMonitorRecord, DnsRecordType } from '../types'
+import {
+  formatAdvancedStatusLabel,
+  formatShortDateTime,
+  getAdvancedStatusBadgeClass,
+} from '../utils/advancedMonitoring'
 
 const RECORD_TYPES: DnsRecordType[] = ['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT', 'CAA']
 

@@ -9,15 +9,15 @@ import {
   X,
 } from 'lucide-react'
 import { useState } from 'react'
-import {
-  AdvancedMonitoringNav,
-  formatAdvancedStatusLabel,
-  formatShortDateTime,
-  getAdvancedStatusBadgeClass,
-} from '../components/advanced-monitoring/AdvancedMonitoringNav'
+import { AdvancedMonitoringNav } from '../components/advanced-monitoring/AdvancedMonitoringNav'
 import { Button, Card, Skeleton } from '../components/ui'
 import { useAdvancedMonitoringMutations, useSslHistory, useSslMonitors } from '../hooks'
 import type { SslMonitorRecord } from '../types'
+import {
+  formatAdvancedStatusLabel,
+  formatShortDateTime,
+  getAdvancedStatusBadgeClass,
+} from '../utils/advancedMonitoring'
 
 const SSL_STATUS_FILTERS = [
   { value: 'all', label: 'All Statuses' },
