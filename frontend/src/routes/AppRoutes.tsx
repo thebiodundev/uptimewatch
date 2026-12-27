@@ -6,6 +6,7 @@ import {
   IncidentDetailPage,
   IncidentsPage,
   LoginPage,
+  MonitorReportDetailPage,
   MonitorsPage,
   NotFoundPage,
   NotificationsPage,
@@ -41,6 +42,7 @@ export function AppRoutes() {
           <Route path="/incidents/:id" element={<IncidentDetailPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/reports/monitors/:id" element={<MonitorReportDetailPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>

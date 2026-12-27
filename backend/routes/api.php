@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\IncidentController;
 use App\Http\Controllers\Api\V1\MonitorController;
 use App\Http\Controllers\Api\V1\MonitorHistoryController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\ReportController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', HealthController::class)->name('api.v1.health');
@@ -67,5 +68,21 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/logs/{log}', [NotificationController::class, 'showLog'])
             ->whereNumber('log')
             ->name('logs.show');
+    });
+
+    Route::prefix('reports')->name('api.v1.reports.')->group(function (): void {
+        Route::get('/overview', [ReportController::class, 'overview'])->name('overview');
+        Route::get('/uptime', [ReportController::class, 'uptime'])->name('uptime');
+        Route::get('/response-times', [ReportController::class, 'responseTimes'])->name('response-times');
+        Route::get('/incidents', [ReportController::class, 'incidents'])->name('incidents');
+        Route::get('/monitors/{monitor}', [ReportController::class, 'monitorDetail'])
+            ->whereNumber('monitor')
+            ->name('monitors.show');
+        Route::get('/sla', [ReportController::class, 'sla'])->name('sla.show');
+        Route::put('/sla', [ReportController::class, 'updateGlobalSla'])->name('sla.update');
+        Route::get('/availability-trends', [ReportController::class, 'availabilityTrends'])
+            ->name('availability-trends');
+        Route::get('/export/pdf', [ReportController::class, 'exportPdf'])->name('export.pdf');
+        Route::get('/export/csv', [ReportController::class, 'exportCsv'])->name('export.csv');
     });
 });

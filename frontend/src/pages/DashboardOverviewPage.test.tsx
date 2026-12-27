@@ -11,6 +11,7 @@ import * as healthService from '../services/healthService'
 import * as monitorService from '../services/monitorService'
 import * as monitoringService from '../services/monitoringService'
 import * as notificationService from '../services/notificationService'
+import * as reportService from '../services/reportService'
 import type { AdminUser, DashboardOverviewResult } from '../types'
 
 const mockAdmin: AdminUser = {
@@ -145,6 +146,115 @@ describe('Stage 3 Dashboard UI', () => {
         sent_count: 0,
         failed_count: 0,
         pending_count: 0,
+      },
+    })
+    vi.spyOn(reportService, 'fetchReportOverview').mockResolvedValue({
+      data: {
+        meta: {
+          generated_at: '2026-12-27T11:35:00.000000Z',
+          range: {
+            preset: '30d',
+            label: 'Last 30 days',
+            from: '2026-11-27T11:35:00.000000Z',
+            to: '2026-12-27T11:35:00.000000Z',
+            from_display: '2026-11-27 11:35:00 UTC',
+            to_display: '2026-12-27 11:35:00 UTC',
+            evaluation_time: '2026-12-27T11:35:00.000000Z',
+            previous_from: '2026-10-28T11:34:59.000000Z',
+            previous_to: '2026-11-27T11:34:59.000000Z',
+            timezone: 'UTC',
+            granularity: 'daily',
+            elapsed_seconds: 2592000,
+          },
+          scope: 'all_monitors',
+          monitor: null,
+        },
+        summary: {
+          overall_uptime_percent: null,
+          total_checks: 0,
+          successful_checks: 0,
+          failed_checks: 0,
+          total_incidents: 0,
+          open_incidents: 0,
+          resolved_incidents: 0,
+          average_response_time_ms: null,
+          previous_average_response_time_ms: null,
+          response_time_delta_ms: null,
+          response_time_delta_percent: null,
+          total_downtime_seconds: 0,
+          monitors_in_scope: 0,
+          monitors_with_checks: 0,
+        },
+        uptime: {
+          overall_uptime_percent: null,
+          total_checks: 0,
+          successful_checks: 0,
+          failed_checks: 0,
+          has_data: false,
+          monitor_ranking: [],
+        },
+        response_times: {
+          sample_count: 0,
+          average_ms: null,
+          min_ms: null,
+          max_ms: null,
+          median_ms: null,
+          p95_ms: null,
+          p99_ms: null,
+          p95_min_samples: 5,
+          p99_min_samples: 20,
+          comparison: {
+            previous_average_ms: null,
+            delta_ms: null,
+            delta_percent: null,
+            direction: 'no_data',
+          },
+          slowest_monitors: [],
+        },
+        incidents: {
+          total_incidents: 0,
+          open_incidents: 0,
+          resolved_incidents: 0,
+          total_downtime_seconds: 0,
+          average_downtime_seconds: 0,
+          longest_downtime_seconds: 0,
+          incident_frequency_per_day: 0,
+          most_unreliable_monitors: [],
+          highest_failure_monitors: [],
+        },
+        sla: {
+          global_target_percent: 99.9,
+          effective_target_percent: 99.9,
+          presets: [99, 99.5, 99.9, 99.95, 99.99],
+          min_target_percent: 50,
+          max_target_percent: 99.999,
+          actual_availability_percent: null,
+          duration_based_availability_percent: null,
+          availability_difference_percent: null,
+          status: 'insufficient_data',
+          achieved: false,
+          window_seconds: 2592000,
+          allowed_downtime_seconds: 2592,
+          actual_downtime_seconds: 0,
+          remaining_downtime_budget_seconds: 2592,
+          measurement_model: {
+            availability_basis: 'check_based',
+            downtime_budget_basis: 'incident_duration_based',
+            limitations: [],
+          },
+          summary_counts: {
+            achieved: 0,
+            missed: 0,
+            insufficient_data: 0,
+          },
+          monitors: [],
+        },
+        trends: {
+          granularity: 'daily',
+          uptime: [],
+          response_times: [],
+        },
+        monitors: [],
       },
     })
   })

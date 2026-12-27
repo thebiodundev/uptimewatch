@@ -1,6 +1,6 @@
 # UptimeWatch Architecture
 
-This document describes the architecture of **UptimeWatch** through **Stage 6** (Foundation, Single-Admin Authentication, Dashboard UI, Website Management, Automated Monitoring Engine, and Email & Telegram Notification System).
+This document describes the architecture of **UptimeWatch** through **Stage 7** (Foundation, Single-Admin Authentication, Dashboard UI, Website Management, Automated Monitoring Engine, Email & Telegram Notifications, and Reports & Analytics).
 
 ## High-Level Topology
 
@@ -106,3 +106,24 @@ Laravel Scheduler (every minute: uptimewatch:dispatch-checks)
 - **Controlled retries & backoff:** Both jobs respect `max_retry_attempts` (`1..5`) and exponential backoff derived from `retry_backoff_seconds` (`backoff, backoff*2, backoff*4, ...`). Permanent Telegram API errors (`400`, `401`, `403`, `404`) immediately mark the log `failed` without pointless retries; transient errors (`429`, `5xx`, network timeouts) are retried until attempts are exhausted.
 - **Idempotency & ambiguous timeout caveat:** Database unique constraints on `notification_logs.idempotency_key` prevent duplicate alerts for the same incident, event type, and channel, and jobs exit immediately if a log is already marked `sent`. As with any external SMTP or HTTP API without provider-side idempotency keys, if a network timeout occurs *after* the remote provider accepted the message but *before* the HTTP/SMTP confirmation reached UptimeWatch, a subsequent retry may deliver a duplicate message (at-least-once delivery under ambiguous transport timeouts).
 - **Secret redaction:** `SecretRedactor` scrubs `TELEGRAM_BOT_TOKEN`, `MAIL_PASSWORD`, `APP_KEY`, bot token patterns, and credential URLs before persisting `provider_response` or `error_message` to `notification_logs` or writing to application logs.
+
+---
+
+## Reports, Analytics & Export Architecture (Stage 7)
+
+### Core Services
+- **`ReportDateRange`**: Resolves `24h`, `7d`, `30d`, `90d`, `this_month`, `last_month`, and `custom` windows (capped at `366` days), converts display timezone boundaries (`REPORT_TIMEZONE`, default `UTC`) to UTC for inclusive database queries (`BETWEEN start_utc AND end_utc`), computes non-overlapping previous comparison periods (`[start - span - 1s, start - 1s]`), and chooses bucket granularity (`hourly` ≤ 48h, `daily` ≤ 95d, `monthly` > 95d).
+- **`ReportAnalyticsService`**: Computes uptime, latency statistics, percentiles, incident analytics, SLA tracking, and trends using SQL `GROUP BY` aggregations and O(1)-memory SQL `ORDER BY ... LIMIT 1 OFFSET k` percentile queries rather than loading unbounded check rows into PHP memory.
+- **`ReportPdfGenerator`**: Uses `barryvdh/laravel-dompdf` (`^3.1`, DomPDF `3.1.6`) with `isRemoteEnabled=false` to render multi-page A4 PDFs with fixed headers/footers, page numbers, monitor/incident tables, and inline SVG trend sparklines (rendered only when ≥ 2 real buckets exist). Capped at `100` monitors, `100` incidents, and `120` trend points per PDF to prevent memory exhaustion.
+- **`ReportCsvExporter` & `CsvCellSanitizer`**: Streams UTF-8 CSV exports (with BOM, RFC 4180 escaping, up to `100,000` rows via Eloquent `cursor()`) and neutralizes spreadsheet formula injection (CWE-1236) by prefixing any cell starting with `=`, `+`, `-`, `@`, tab, or CR (even after leading spaces) with `'`.
+
+### Uptime & SLA Calculation Methodology
+- **Uptime percentage (consistent with Dashboard):** `Successful eligible checks / Total eligible checks × 100`. When `total_checks === 0`, returns `null` (never `100%`) and SLA status `insufficient_data`.
+- **Percentiles:** Median (P50) requires ≥ 1 latency sample; P95 requires ≥ 5 samples; P99 requires ≥ 20 samples (otherwise `null`).
+- **SLA measurement model (explicitly separated):**
+  - **Actual availability (`actual_availability_percent`)** is check-based (`successful / total × 100`), evaluated against the per-monitor `sla_target_percent` (on `monitors`) or persisted global target (`settings.global_sla_target_percent`, default `99.9%`, validated `50.0%–99.999%`).
+  - **Downtime budgets** are incident-duration-based: `allowed_downtime_seconds = floor(elapsed_window_seconds × (1 - target / 100))`, compared against merged non-overlapping recorded incident durations clamped to `[start_utc, evaluation_time_utc]`. Ongoing incidents are measured up to the report's evaluation time. Because incidents open after 2 consecutive failures, single failed checks reduce check-based uptime without adding incident downtime; this distinction and any sparse-sample limitations are explicitly disclosed in API responses, UI cards, and PDFs.
+
+### Reporting Indexes & Caching Strategy
+- Composite indexes added in `2026_12_27_130000_add_sla_target_and_reporting_indexes`: `(monitor_id, checked_at, status)`, `(monitor_id, checked_at, response_time_ms)` on `monitor_checks`, and `(monitor_id, started_at, resolved_at)` on `incidents`.
+- Aggregate report payloads are cached for `REPORT_CACHE_TTL_SECONDS` (`60s`) keyed by a monotonic `ReportCacheVersion` bumped immediately whenever a check commits, a monitor mutates, or the global SLA target changes. Caching is automatically bypassed whenever any monitor in scope has an active open incident so ongoing downtime stays live to the second.

@@ -60,6 +60,57 @@ Errors under `/api/v1/*` always return JSON with a `message` field:
 
 ---
 
+## Reports & Analytics Endpoints (`auth:sanctum`)
+
+All reporting endpoints require Sanctum administrator authentication, store and query timestamps in UTC, convert display labels to the configured `REPORT_TIMEZONE` (`UTC` by default), and accept standard filter parameters:
+
+- `range`: `24h` | `7d` | `30d` (default) | `90d` | `this_month` | `last_month` | `custom`
+- `from`, `to`: Required when `range=custom` (`YYYY-MM-DD` inclusive of `00:00:00`–`23:59:59`, or ISO-8601; max span `366` days)
+- `monitor_id`: Optional monitor ID to scope a report to a single website
+- `sla_target`: Optional ad-hoc SLA target override (`50.0`–`99.999`)
+
+### Endpoints
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/v1/reports/overview` | Consolidated summary, uptime ranking, response-time stats & percentiles, incident analytics, SLA tracking, and time-bucketed trends |
+| `GET` | `/api/v1/reports/uptime` | Uptime summary, trends, and paginated monitor uptime ranking (`page`, `per_page`) |
+| `GET` | `/api/v1/reports/response-times` | Avg, min, max, median, P95 (`≥5` samples), P99 (`≥20` samples), previous-period comparison, trends, and slowest monitors |
+| `GET` | `/api/v1/reports/incidents` | Incident analytics (resolved & ongoing duration clamped to window), unreliable/highest-failure monitors, and paginated incidents |
+| `GET` | `/api/v1/reports/monitors/{monitor}` | Detailed single-monitor report including paginated `recent_checks` (`checks_page`) and `incident_history` (`incidents_page`) |
+| `GET` | `/api/v1/reports/sla` | Global & per-monitor SLA target compliance and incident downtime budgets |
+| `PUT` | `/api/v1/reports/sla` | Persist global SLA target (`{"global_sla_target_percent": 99.9}`) |
+| `GET` | `/api/v1/reports/availability-trends` | Hourly (`≤48h`), daily (`≤95d`), or monthly (`>95d`) availability & response-time trend buckets |
+| `GET` | `/api/v1/reports/export/pdf` | Generates and downloads an A4 branded PDF report (`application/pdf`) |
+| `GET` | `/api/v1/reports/export/csv` | Streams UTF-8 CSV (`text/csv; charset=UTF-8`) with formula-injection protection; `type` = `monitors` \| `uptime` \| `checks` \| `incidents` \| `response_times` |
+
+### Example Requests
+
+```bash
+# Consolidated 30-day report overview
+curl -s -H "Accept: application/json" -b cookies.txt \
+  "http://127.0.0.1:8000/api/v1/reports/overview?range=30d"
+
+# Custom inclusive date range for a specific monitor
+curl -s -H "Accept: application/json" -b cookies.txt \
+  "http://127.0.0.1:8000/api/v1/reports/monitors/1?range=custom&from=2026-12-01&to=2026-12-27"
+
+# Update persisted global SLA target
+curl -s -X PUT -H "Accept: application/json" -H "Content-Type: application/json" \
+  -b cookies.txt -d '{"global_sla_target_percent":99.95}' \
+  "http://127.0.0.1:8000/api/v1/reports/sla"
+
+# Download PDF report
+curl -s -L -b cookies.txt -o uptimewatch-report.pdf \
+  "http://127.0.0.1:8000/api/v1/reports/export/pdf?range=30d"
+
+# Download streamed CSV of monitoring checks
+curl -s -L -b cookies.txt -o checks.csv \
+  "http://127.0.0.1:8000/api/v1/reports/export/csv?range=7d&type=checks"
+```
+
+---
+
 ## Notification Endpoints (`auth:sanctum`)
 
 All notification endpoints require administrator authentication via Sanctum cookies and never return SMTP passwords or Telegram bot tokens.

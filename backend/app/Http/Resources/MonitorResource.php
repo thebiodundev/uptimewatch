@@ -25,6 +25,7 @@ class MonitorResource extends JsonResource
             'timeout' => $this->timeout,
             'expected_status_codes' => $this->expected_status_codes,
             'is_active' => $this->is_active,
+            'sla_target_percent' => $this->sla_target_percent !== null ? round((float) $this->sla_target_percent, 3) : null,
             'current_status' => $this->current_status ?? Monitor::STATUS_UNKNOWN,
             'last_checked_at' => $this->last_checked_at?->toISOString(),
             'next_check_at' => $this->next_check_at?->toISOString(),

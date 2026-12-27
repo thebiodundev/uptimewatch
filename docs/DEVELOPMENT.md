@@ -214,7 +214,28 @@ Do **not** rely on `php artisan serve` or `php artisan schedule:work` in product
 
 ---
 
-## 8. Testing, Linting & Formatting
+## 8. Reports, SLA Configuration & Exports (Stage 7)
+
+### PDF Dependency (`barryvdh/laravel-dompdf`)
+Stage 7 adds `barryvdh/laravel-dompdf` (`^3.1`) to `backend/composer.json` for server-side PDF generation (requires PHP `dom`, `gd`, `mbstring`, and `xml` extensions, all standard in Homebrew PHP and Linux VPS PHP packages).
+
+### Optional Reporting Environment Variables (`backend/.env`)
+```env
+REPORT_DEFAULT_SLA_TARGET=99.9
+REPORT_TIMEZONE=UTC
+REPORT_MAX_CUSTOM_RANGE_DAYS=366
+REPORT_CACHE_TTL_SECONDS=60
+REPORT_MAX_CSV_ROWS=100000
+```
+
+### Export Safety & Limits
+- Custom date ranges are capped at `366` days to protect database performance.
+- CSV exports stream up to `100,000` rows in UTF-8 and automatically neutralize spreadsheet formula injection (`=`, `+`, `-`, `@`, tab, CR).
+- PDF exports cap inline tables at `100` monitors and `100` incidents (`isRemoteEnabled=false`) and direct administrators to CSV exports for full raw datasets.
+
+---
+
+## 9. Testing, Linting & Formatting
 
 ### Frontend
 ```bash

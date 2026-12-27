@@ -58,6 +58,12 @@ class UpdateMonitorRequest extends FormRequest
                 'max:'.Monitor::MAX_TIMEOUT,
             ],
             'expected_status_codes' => ['required', 'array', new ExpectedStatusCodesRule],
+            'sla_target_percent' => [
+                'nullable',
+                'numeric',
+                'min:'.config('reports.min_sla_target', 50.0),
+                'max:'.config('reports.max_sla_target', 99.999),
+            ],
         ];
     }
 
@@ -80,6 +86,9 @@ class UpdateMonitorRequest extends FormRequest
             'check_interval' => (int) $validated['check_interval'],
             'timeout' => (int) $validated['timeout'],
             'expected_status_codes' => $codes,
+            'sla_target_percent' => array_key_exists('sla_target_percent', $validated) && $validated['sla_target_percent'] !== null
+                ? round((float) $validated['sla_target_percent'], 3)
+                : null,
         ];
     }
 }

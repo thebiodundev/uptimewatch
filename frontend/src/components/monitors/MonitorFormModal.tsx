@@ -38,6 +38,7 @@ export function MonitorFormModal({
   const [expectedStatusCodesInput, setExpectedStatusCodesInput] = useState(
     MONITOR_DEFAULTS.expectedStatusCodes.join(', '),
   )
+  const [slaTargetInput, setSlaTargetInput] = useState('')
   const [fieldErrors, setFieldErrors] = useState<ValidationErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -53,6 +54,11 @@ export function MonitorFormModal({
       setCheckInterval(String(initialMonitor.check_interval))
       setTimeoutValue(String(initialMonitor.timeout))
       setExpectedStatusCodesInput(initialMonitor.expected_status_codes.join(', '))
+      setSlaTargetInput(
+        initialMonitor.sla_target_percent != null
+          ? String(initialMonitor.sla_target_percent)
+          : '',
+      )
     } else {
       setName('')
       setUrl('')
@@ -60,6 +66,7 @@ export function MonitorFormModal({
       setCheckInterval(String(MONITOR_DEFAULTS.checkInterval))
       setTimeoutValue(String(MONITOR_DEFAULTS.timeout))
       setExpectedStatusCodesInput(MONITOR_DEFAULTS.expectedStatusCodes.join(', '))
+      setSlaTargetInput('')
     }
 
     setFieldErrors({})
@@ -84,6 +91,19 @@ export function MonitorFormModal({
       expectedStatusCodesInput,
     })
 
+    const trimmedSla = slaTargetInput.trim()
+    let parsedSlaTarget: number | null = null
+    if (trimmedSla.length > 0) {
+      const numericSla = Number(trimmedSla)
+      if (!Number.isFinite(numericSla) || numericSla < 50 || numericSla > 99.999) {
+        errors.sla_target_percent = [
+          'SLA target must be between 50 and 99.999% (or leave blank to use the global target).',
+        ]
+      } else {
+        parsedSlaTarget = numericSla
+      }
+    }
+
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       return
@@ -99,6 +119,7 @@ export function MonitorFormModal({
         check_interval: Number(checkInterval),
         timeout: Number(timeout),
         expected_status_codes: parsedCodes,
+        ...(parsedSlaTarget !== null ? { sla_target_percent: parsedSlaTarget } : {}),
       })
     } catch (error: unknown) {
       const serverErrors = extractValidationErrors(error)
@@ -379,6 +400,47 @@ export function MonitorFormModal({
             <p className="mt-1 text-xs text-text-muted">
               Comma-separated codes or ranges (e.g. <code>200-399</code> or{' '}
               <code>200, 201, 204</code>).
+            </p>
+          )}
+        </div>
+
+        <div>
+          <label
+            htmlFor="monitor-sla-target"
+            className="mb-1.5 block text-sm font-medium text-text-primary"
+          >
+            Custom SLA target (%){' '}
+            <span className="font-normal text-text-muted">(optional)</span>
+          </label>
+          <input
+            id="monitor-sla-target"
+            name="sla_target_percent"
+            type="number"
+            step="0.01"
+            min={50}
+            max={99.999}
+            disabled={isSubmitting}
+            value={slaTargetInput}
+            onChange={(event) => {
+              setSlaTargetInput(event.target.value)
+              clearFieldError('sla_target_percent')
+            }}
+            placeholder="Use global SLA target (e.g. 99.9)"
+            aria-invalid={Boolean(fieldErrors.sla_target_percent?.[0])}
+            className={cn(
+              'h-10 w-full rounded-xl border bg-bg-subtle px-3.5 font-mono text-sm tabular-nums text-text-primary placeholder:text-text-muted transition-colors focus:border-accent focus:bg-surface disabled:opacity-60',
+              fieldErrors.sla_target_percent?.[0]
+                ? 'border-status-error'
+                : 'border-border',
+            )}
+          />
+          {fieldErrors.sla_target_percent?.[0] ? (
+            <p className="mt-1 text-xs text-status-error">
+              {fieldErrors.sla_target_percent[0]}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-text-muted">
+              Leave empty to inherit the global SLA target configured on Reports.
             </p>
           )}
         </div>

@@ -121,6 +121,19 @@ export function getNavigationMeta(pathname: string): {
     }
   }
 
+  if (pathname.startsWith('/reports/monitors/')) {
+    const monitorId = pathname.replace('/reports/monitors/', '')
+    return {
+      title: `Monitor #${monitorId} Report`,
+      breadcrumbs: [
+        { label: 'UptimeWatch', to: '/dashboard' },
+        { label: 'Reports', to: '/reports' },
+        { label: `Monitor #${monitorId}` },
+      ],
+      item: matched,
+    }
+  }
+
   return {
     title: matched.pageTitle,
     breadcrumbs: [

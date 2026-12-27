@@ -17,6 +17,7 @@ export interface Monitor {
   timeout: number
   expected_status_codes: string[]
   is_active: boolean
+  sla_target_percent?: number | null
   current_status?: MonitorCurrentStatus
   last_checked_at?: string | null
   next_check_at?: string | null
@@ -36,6 +37,7 @@ export interface MonitorPayload {
   check_interval: number
   timeout: number
   expected_status_codes: string[]
+  sla_target_percent?: number | null
 }
 
 export interface MonitorListParams {
