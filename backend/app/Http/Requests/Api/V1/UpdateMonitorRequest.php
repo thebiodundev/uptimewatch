@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Http\Requests\Api\V1;
+
+use App\Models\Monitor;
+use App\Rules\ExpectedStatusCodesRule;
+use App\Rules\SafeMonitorUrl;
+use Illuminate\Foundation\Http\FormRequest;
+
+class UpdateMonitorRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user() !== null;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $prepared = [];
+
+        if ($this->has('name') && is_string($this->input('name'))) {
+            $prepared['name'] = trim($this->input('name'));
+        }
+
+        if ($this->has('url') && is_string($this->input('url'))) {
+            $prepared['url'] = trim($this->input('url'));
+        }
+
+        if ($this->has('description') && is_string($this->input('description'))) {
+            $trimmed = trim($this->input('description'));
+            $prepared['description'] = $trimmed === '' ? null : $trimmed;
+        }
+
+        if ($prepared !== []) {
+            $this->merge($prepared);
+        }
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function rules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'min:1', 'max:120'],
+            'url' => ['required', 'string', 'max:2048', new SafeMonitorUrl],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'check_interval' => [
+                'required',
+                'integer',
+                'min:'.Monitor::MIN_CHECK_INTERVAL,
+                'max:'.Monitor::MAX_CHECK_INTERVAL,
+            ],
+            'timeout' => [
+                'required',
+                'integer',
+                'min:'.Monitor::MIN_TIMEOUT,
+                'max:'.Monitor::MAX_TIMEOUT,
+            ],
+            'expected_status_codes' => ['required', 'array', new ExpectedStatusCodesRule],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function monitorAttributes(): array
+    {
+        $validated = $this->validated();
+
+        $codes = array_values(array_unique(array_map(
+            static fn (string|int $entry): string => trim((string) $entry),
+            $validated['expected_status_codes'],
+        )));
+
+        return [
+            'name' => $validated['name'],
+            'url' => $validated['url'],
+            'description' => $validated['description'] ?? null,
+            'check_interval' => (int) $validated['check_interval'],
+            'timeout' => (int) $validated['timeout'],
+            'expected_status_codes' => $codes,
+        ];
+    }
+}

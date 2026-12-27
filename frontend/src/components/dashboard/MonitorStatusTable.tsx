@@ -19,7 +19,7 @@ const statusConfig: Record<
   operational: { label: 'Operational', tone: 'ok' },
   down: { label: 'Down', tone: 'error' },
   paused: { label: 'Paused', tone: 'neutral' },
-  pending: { label: 'Pending', tone: 'pending' },
+  pending: { label: 'Not checked yet', tone: 'pending' },
 }
 
 export function MonitorStatusTable({
@@ -155,7 +155,7 @@ export function MonitorStatusTable({
                             : `${monitor.responseTimeMs} ms`}
                         </td>
                         <td className="px-4 py-3.5 text-xs text-text-secondary">
-                          {monitor.lastCheckedAt ?? 'Never'}
+                          {monitor.lastCheckedAt ?? 'Not checked yet'}
                         </td>
                         <td className="px-5 py-3.5 text-right font-mono text-xs font-medium tabular-nums text-text-primary">
                           {monitor.uptimePercent === null

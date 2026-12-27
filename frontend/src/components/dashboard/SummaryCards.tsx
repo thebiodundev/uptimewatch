@@ -33,7 +33,9 @@ export function SummaryCards({ summary, isLoading, isError }: SummaryCardsProps)
       helper:
         totalMonitors === 0
           ? 'Awaiting first check'
-          : `${operational} responding normally`,
+          : operational === 0
+            ? 'Pending first monitoring check'
+            : `${operational} responding normally`,
       icon: CheckCircle2,
       iconTone: 'border-status-ok-border bg-status-ok-bg text-status-ok',
       valueTone: operational > 0 ? 'text-status-ok' : 'text-text-primary',

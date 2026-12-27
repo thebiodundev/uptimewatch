@@ -1,6 +1,10 @@
-import { isAxiosError } from 'axios'
-import { apiClient } from '../lib'
-import type { DashboardOverviewData, DashboardOverviewResult, TimeRange } from '../types'
+import type {
+  DashboardOverviewData,
+  DashboardOverviewResult,
+  MonitorSummary,
+  TimeRange,
+} from '../types'
+import { fetchMonitors } from './monitorService'
 
 export const TIME_RANGE_OPTIONS: ReadonlyArray<{
   value: TimeRange
@@ -30,46 +34,38 @@ export function createEmptyDashboardOverview(range: TimeRange): DashboardOvervie
   }
 }
 
-function isMonitoringApiEnabled(): boolean {
-  return import.meta.env.VITE_ENABLE_MONITORING_API === 'true'
-}
-
 export async function fetchDashboardOverview(
   range: TimeRange,
   signal?: AbortSignal,
 ): Promise<DashboardOverviewResult> {
-  if (!isMonitoringApiEnabled()) {
-    return {
-      endpointStatus: 'unavailable',
-      data: createEmptyDashboardOverview(range),
-    }
-  }
+  const response = await fetchMonitors({ page: 1, perPage: 50 }, signal)
 
-  try {
-    const response = await apiClient.get<DashboardOverviewData>('/dashboard/overview', {
-      params: { range },
-      signal,
-    })
+  const monitorSummaries: MonitorSummary[] = response.data.map((monitor) => ({
+    id: monitor.id,
+    name: monitor.name,
+    url: monitor.url,
+    // Unchecked websites are NEVER classified as operational; active monitors show pending ("Not checked yet")
+    status: monitor.is_active ? 'pending' : 'paused',
+    responseTimeMs: null,
+    lastCheckedAt: null,
+    uptimePercent: null,
+  }))
 
-    if (!response.data || !response.data.summary) {
-      throw new Error('Backend API returned an unexpected dashboard overview payload.')
-    }
-
-    return {
-      endpointStatus: 'connected',
-      data: response.data,
-    }
-  } catch (error: unknown) {
-    if (
-      isAxiosError(error) &&
-      (error.response?.status === 404 || error.response?.status === 501)
-    ) {
-      return {
-        endpointStatus: 'unavailable',
-        data: createEmptyDashboardOverview(range),
-      }
-    }
-
-    throw error
+  return {
+    endpointStatus: 'connected',
+    data: {
+      range,
+      summary: {
+        totalMonitors: response.meta.total_monitors,
+        operational: 0,
+        down: 0,
+        overallUptimePercent: null,
+      },
+      uptimeHistory: [],
+      responseTimeHistory: [],
+      monitors: monitorSummaries,
+      recentIncidents: [],
+      recentActivity: [],
+    },
   }
 }

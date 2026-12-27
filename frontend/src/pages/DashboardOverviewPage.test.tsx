@@ -8,6 +8,7 @@ import { THEME_STORAGE_KEY, createQueryClient } from '../lib'
 import { AppRoutes } from '../routes'
 import * as authService from '../services/authService'
 import * as healthService from '../services/healthService'
+import * as monitorService from '../services/monitorService'
 import * as monitoringService from '../services/monitoringService'
 import type { AdminUser, DashboardOverviewResult } from '../types'
 
@@ -61,6 +62,20 @@ describe('Stage 3 Dashboard UI', () => {
       status: 'ok',
       application: 'UptimeWatch',
       version: '1.0.0',
+    })
+    vi.spyOn(monitorService, 'fetchMonitors').mockResolvedValue({
+      data: [],
+      meta: {
+        current_page: 1,
+        last_page: 1,
+        per_page: 10,
+        total: 0,
+        from: null,
+        to: null,
+        total_monitors: 0,
+        active_monitors: 0,
+        paused_monitors: 0,
+      },
     })
   })
 

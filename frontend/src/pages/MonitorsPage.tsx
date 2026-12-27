@@ -1,63 +1,249 @@
-import { Globe, Info, Plus, Search } from 'lucide-react'
-import { useState } from 'react'
-import { Badge, Button, Card, EmptyState } from '../components/ui'
-import { cn } from '../utils'
+import { AlertCircle, CheckCircle2, Globe, Info, Plus, Search, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { MonitorFormModal, MonitorList } from '../components/monitors'
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  PaginationControls,
+} from '../components/ui'
+import {
+  useCreateMonitor,
+  useDeleteMonitor,
+  useMonitors,
+  usePauseMonitor,
+  useResumeMonitor,
+  useUpdateMonitor,
+} from '../hooks'
+import type { Monitor, MonitorFilterStatus, MonitorPayload } from '../types'
+import { cn, formatApiError } from '../utils'
 
-type MonitorFilter = 'all' | 'operational' | 'down' | 'paused'
-
-const filterOptions: ReadonlyArray<{ value: MonitorFilter; label: string }> = [
+const filterOptions: ReadonlyArray<{ value: MonitorFilterStatus; label: string }> = [
   { value: 'all', label: 'All' },
-  { value: 'operational', label: 'Operational' },
-  { value: 'down', label: 'Down' },
+  { value: 'active', label: 'Active' },
   { value: 'paused', label: 'Paused' },
 ]
 
+interface FeedbackBanner {
+  tone: 'ok' | 'info' | 'error'
+  message: string
+}
+
 export function MonitorsPage() {
-  const [filter, setFilter] = useState<MonitorFilter>('all')
-  const [searchQuery, setSearchQuery] = useState('')
-  const [showSetupNotice, setShowSetupNotice] = useState(false)
+  const [statusFilter, setStatusFilter] = useState<MonitorFilterStatus>('all')
+  const [searchInput, setSearchInput] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [page, setPage] = useState(1)
+
+  const [formModalState, setFormModalState] = useState<{
+    isOpen: boolean
+    mode: 'create' | 'edit'
+    monitor: Monitor | null
+  }>({
+    isOpen: false,
+    mode: 'create',
+    monitor: null,
+  })
+  const [monitorToDelete, setMonitorToDelete] = useState<Monitor | null>(null)
+  const [togglingMonitorId, setTogglingMonitorId] = useState<number | null>(null)
+  const [feedback, setFeedback] = useState<FeedbackBanner | null>(null)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput.trim())
+      setPage(1)
+    }, 250)
+
+    return () => window.clearTimeout(timer)
+  }, [searchInput])
+
+  const {
+    data: monitorsResponse,
+    isPending,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useMonitors({
+    page,
+    perPage: 10,
+    search: debouncedSearch,
+    status: statusFilter,
+  })
+
+  const createMutation = useCreateMonitor()
+  const updateMutation = useUpdateMonitor()
+  const pauseMutation = usePauseMonitor()
+  const resumeMutation = useResumeMonitor()
+  const deleteMutation = useDeleteMonitor()
+
+  const monitors = monitorsResponse?.data ?? []
+  const meta = monitorsResponse?.meta
+  const totalConfigured = meta?.total_monitors ?? 0
+  const hasFiltersActive = debouncedSearch.length > 0 || statusFilter !== 'all'
+
+  function openCreateModal() {
+    setFormModalState({ isOpen: true, mode: 'create', monitor: null })
+  }
+
+  function openEditModal(monitor: Monitor) {
+    setFormModalState({ isOpen: true, mode: 'edit', monitor })
+  }
+
+  function closeFormModal() {
+    setFormModalState((prev) => ({ ...prev, isOpen: false }))
+  }
+
+  async function handleFormSubmit(payload: MonitorPayload) {
+    if (formModalState.mode === 'edit' && formModalState.monitor) {
+      const response = await updateMutation.mutateAsync({
+        id: formModalState.monitor.id,
+        payload,
+      })
+      closeFormModal()
+      setFeedback({
+        tone: 'ok',
+        message: response.message || `Updated "${payload.name}" successfully.`,
+      })
+    } else {
+      const response = await createMutation.mutateAsync(payload)
+      closeFormModal()
+      setPage(1)
+      setFeedback({
+        tone: 'ok',
+        message: response.message || `Added "${payload.name}" successfully.`,
+      })
+    }
+  }
+
+  async function handlePause(monitor: Monitor) {
+    setTogglingMonitorId(monitor.id)
+    try {
+      const response = await pauseMutation.mutateAsync(monitor.id)
+      setFeedback({
+        tone: 'ok',
+        message: response.message || `Paused "${monitor.name}".`,
+      })
+    } catch (mutationError: unknown) {
+      setFeedback({
+        tone: 'error',
+        message: formatApiError(mutationError),
+      })
+    } finally {
+      setTogglingMonitorId(null)
+    }
+  }
+
+  async function handleResume(monitor: Monitor) {
+    setTogglingMonitorId(monitor.id)
+    try {
+      const response = await resumeMutation.mutateAsync(monitor.id)
+      setFeedback({
+        tone: 'ok',
+        message: response.message || `Resumed "${monitor.name}".`,
+      })
+    } catch (mutationError: unknown) {
+      setFeedback({
+        tone: 'error',
+        message: formatApiError(mutationError),
+      })
+    } finally {
+      setTogglingMonitorId(null)
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!monitorToDelete) {
+      return
+    }
+
+    try {
+      const targetName = monitorToDelete.name
+      const response = await deleteMutation.mutateAsync(monitorToDelete.id)
+      setMonitorToDelete(null)
+      if (monitors.length === 1 && page > 1) {
+        setPage((current) => Math.max(1, current - 1))
+      }
+      setFeedback({
+        tone: 'ok',
+        message: response.message || `Deleted "${targetName}".`,
+      })
+    } catch (mutationError: unknown) {
+      setMonitorToDelete(null)
+      setFeedback({
+        tone: 'error',
+        message: formatApiError(mutationError),
+      })
+    }
+  }
+
+  function handleManualCheckNotice(monitor: Monitor) {
+    setFeedback({
+      tone: 'info',
+      message: `Manual checks for "${monitor.name}" will be available in Stage 5 once the HTTP monitoring engine is implemented.`,
+    })
+  }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-bold tracking-tight text-text-primary">
               Monitors
             </h1>
-            <Badge tone="neutral">0 configured</Badge>
+            <Badge tone="neutral">
+              {totalConfigured} {totalConfigured === 1 ? 'monitor' : 'monitors'}
+            </Badge>
           </div>
           <p className="mt-1 text-sm text-text-secondary">
-            Manage HTTP and HTTPS endpoints tracked by your UptimeWatch instance.
+            Add, configure, pause, resume, and remove websites tracked by UptimeWatch.
           </p>
         </div>
 
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => setShowSetupNotice((open) => !open)}
-        >
+        <Button variant="primary" size="sm" onClick={openCreateModal}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Add Your First Monitor</span>
+          <span>{totalConfigured === 0 ? 'Add Your First Monitor' : 'Add Monitor'}</span>
         </Button>
       </div>
 
-      {showSetupNotice && (
-        <Card className="border-accent-border bg-accent-soft/40 p-4">
-          <div className="flex items-start gap-3">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-            <div className="space-y-1 text-sm">
-              <p className="font-medium text-text-primary">
-                Monitor creation will activate in the next stage
-              </p>
-              <p className="text-xs leading-relaxed text-text-secondary sm:text-sm">
-                This stage completes the dashboard workspace interface without creating
-                mock monitors. In Stage 4, you will be able to register target URLs, check
-                intervals, timeouts, and expected HTTP status codes backed by MySQL.
-              </p>
-            </div>
+      {feedback && (
+        <div
+          role={feedback.tone === 'error' ? 'alert' : 'status'}
+          className={cn(
+            'flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm',
+            feedback.tone === 'ok' &&
+              'border-status-ok-border bg-status-ok-bg text-status-ok',
+            feedback.tone === 'error' &&
+              'border-status-error-border bg-status-error-bg text-status-error',
+            feedback.tone === 'info' &&
+              'border-accent-border bg-accent-soft text-text-primary',
+          )}
+        >
+          <div className="flex items-start gap-2.5">
+            {feedback.tone === 'ok' && (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            )}
+            {feedback.tone === 'error' && (
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            )}
+            {feedback.tone === 'info' && (
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+            )}
+            <span>{feedback.message}</span>
           </div>
-        </Card>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            aria-label="Dismiss message"
+            className="shrink-0 cursor-pointer rounded-md p-0.5 opacity-75 transition-opacity hover:opacity-100"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
       )}
 
       <Card padded={false} className="overflow-hidden">
@@ -69,10 +255,10 @@ export function MonitorsPage() {
             />
             <input
               type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Filter monitors by name or URL…"
-              aria-label="Filter monitors"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Search by website name or URL…"
+              aria-label="Search monitors"
               className="h-9 w-full rounded-lg border border-border bg-bg-subtle pr-3 pl-9 text-sm text-text-primary placeholder:text-text-muted transition-colors focus:border-accent focus:bg-surface"
             />
           </div>
@@ -80,15 +266,25 @@ export function MonitorsPage() {
           <div
             role="group"
             aria-label="Filter monitors by status"
-            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-bg-subtle p-1"
+            className="inline-flex flex-wrap items-center gap-1 self-start rounded-xl border border-border bg-bg-subtle p-1 sm:self-auto"
           >
             {filterOptions.map((option) => {
-              const isActive = filter === option.value
+              const isActive = statusFilter === option.value
+              const count =
+                option.value === 'all'
+                  ? meta?.total_monitors
+                  : option.value === 'active'
+                    ? meta?.active_monitors
+                    : meta?.paused_monitors
+
               return (
                 <button
                   key={option.value}
                   type="button"
-                  onClick={() => setFilter(option.value)}
+                  onClick={() => {
+                    setStatusFilter(option.value)
+                    setPage(1)
+                  }}
                   aria-pressed={isActive}
                   className={cn(
                     'cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition-colors',
@@ -97,31 +293,113 @@ export function MonitorsPage() {
                       : 'text-text-secondary hover:text-text-primary',
                   )}
                 >
-                  {option.label}
+                  <span>{option.label}</span>
+                  {typeof count === 'number' && (
+                    <span className="ml-1.5 tabular-nums text-text-muted">{count}</span>
+                  )}
                 </button>
               )
             })}
           </div>
         </div>
 
-        <div className="p-5">
-          <EmptyState
-            icon={Globe}
-            title="No monitors configured yet"
-            description="Once websites are added, you will see each endpoint's live status, check interval, response latency, and uptime percentage here."
-            action={
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setShowSetupNotice(true)}
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>Add Your First Monitor</span>
-              </Button>
-            }
-          />
-        </div>
+        {isError ? (
+          <div className="p-5">
+            <ErrorState
+              title="Unable to load monitors"
+              message={formatApiError(error)}
+              onRetry={() => void refetch()}
+              isRetrying={isFetching}
+            />
+          </div>
+        ) : !isPending && monitors.length === 0 ? (
+          <div className="p-5">
+            {hasFiltersActive ? (
+              <EmptyState
+                icon={Search}
+                title="No monitors match your filters"
+                description="Try adjusting your search query or switching the status filter to view all configured monitors."
+                action={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setSearchInput('')
+                      setDebouncedSearch('')
+                      setStatusFilter('all')
+                      setPage(1)
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={Globe}
+                title="No monitors configured yet"
+                description="Add your first website to configure check intervals, timeouts, and expected HTTP status codes."
+                action={
+                  <Button variant="primary" size="sm" onClick={openCreateModal}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>Add Your First Monitor</span>
+                  </Button>
+                }
+              />
+            )}
+          </div>
+        ) : (
+          <>
+            <MonitorList
+              monitors={monitors}
+              isLoading={isPending}
+              togglingMonitorId={togglingMonitorId}
+              onEdit={openEditModal}
+              onPause={(monitor) => void handlePause(monitor)}
+              onResume={(monitor) => void handleResume(monitor)}
+              onDelete={setMonitorToDelete}
+              onManualCheckNotice={handleManualCheckNotice}
+            />
+
+            {meta && (
+              <PaginationControls
+                currentPage={meta.current_page}
+                lastPage={meta.last_page}
+                total={meta.total}
+                from={meta.from}
+                to={meta.to}
+                onPageChange={setPage}
+                itemLabel="monitors"
+              />
+            )}
+          </>
+        )}
       </Card>
+
+      <MonitorFormModal
+        isOpen={formModalState.isOpen}
+        mode={formModalState.mode}
+        initialMonitor={formModalState.monitor}
+        onClose={closeFormModal}
+        onSubmit={handleFormSubmit}
+        isSubmitting={createMutation.isPending || updateMutation.isPending}
+      />
+
+      <ConfirmDialog
+        isOpen={monitorToDelete !== null}
+        onClose={() => setMonitorToDelete(null)}
+        onConfirm={() => void handleConfirmDelete()}
+        title="Delete monitor"
+        description={
+          monitorToDelete
+            ? `Are you sure you want to delete "${monitorToDelete.name}" (${monitorToDelete.url})?`
+            : ''
+        }
+        consequence="This monitor will be removed from your active list and excluded from future uptime checks and dashboard metrics."
+        confirmLabel={deleteMutation.isPending ? 'Deleting…' : 'Delete monitor'}
+        isConfirming={deleteMutation.isPending}
+        destructive
+      />
     </div>
   )
 }

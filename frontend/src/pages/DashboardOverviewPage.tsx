@@ -62,7 +62,11 @@ export function DashboardOverviewPage() {
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 text-sm font-medium text-accent-contrast shadow-surface-sm transition-colors hover:bg-accent-hover"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Add Your First Monitor</span>
+            <span>
+              {(overview?.summary.totalMonitors ?? 0) === 0
+                ? 'Add Your First Monitor'
+                : 'Add Monitor'}
+            </span>
           </Link>
         </div>
       </div>

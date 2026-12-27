@@ -9,6 +9,7 @@ import { apiClient, createQueryClient } from '../lib'
 import { AppRoutes } from '../routes'
 import * as authService from '../services/authService'
 import * as healthService from '../services/healthService'
+import * as monitorService from '../services/monitorService'
 import type { AdminUser } from '../types'
 
 const mockAdmin: AdminUser = {
@@ -77,6 +78,20 @@ describe('Administrator authentication flow', () => {
       status: 'ok',
       application: 'UptimeWatch',
       version: '1.0.0',
+    })
+    vi.spyOn(monitorService, 'fetchMonitors').mockResolvedValue({
+      data: [],
+      meta: {
+        current_page: 1,
+        last_page: 1,
+        per_page: 50,
+        total: 0,
+        from: null,
+        to: null,
+        total_monitors: 0,
+        active_monitors: 0,
+        paused_monitors: 0,
+      },
     })
   })
 
