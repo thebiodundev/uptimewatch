@@ -1173,6 +1173,14 @@ class ReportAnalyticsService
             };
         }
 
+        if ($driver === 'pgsql') {
+            return match ($granularity) {
+                ReportDateRange::GRANULARITY_HOURLY => "to_char(checked_at, 'YYYY-MM-DD HH24:00:00')",
+                ReportDateRange::GRANULARITY_MONTHLY => "to_char(checked_at, 'YYYY-MM-01 00:00:00')",
+                default => "to_char(checked_at, 'YYYY-MM-DD 00:00:00')",
+            };
+        }
+
         return match ($granularity) {
             ReportDateRange::GRANULARITY_HOURLY => "DATE_FORMAT(checked_at, '%Y-%m-%d %H:00:00')",
             ReportDateRange::GRANULARITY_MONTHLY => "DATE_FORMAT(checked_at, '%Y-%m-01 00:00:00')",

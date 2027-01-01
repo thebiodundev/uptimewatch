@@ -149,10 +149,10 @@ class DashboardOverviewController extends Controller
 
         $heartbeatSummaryRow = HeartbeatMonitor::query()
             ->selectRaw('COUNT(*) as total')
-            ->selectRaw("SUM(CASE WHEN is_active = 1 AND current_status = 'up' THEN 1 ELSE 0 END) as healthy")
-            ->selectRaw("SUM(CASE WHEN is_active = 1 AND current_status = 'down' THEN 1 ELSE 0 END) as down_count")
-            ->selectRaw("SUM(CASE WHEN is_active = 1 AND current_status = 'pending' THEN 1 ELSE 0 END) as pending_count")
-            ->selectRaw('SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) as paused')
+            ->selectRaw("SUM(CASE WHEN is_active = true AND current_status = 'up' THEN 1 ELSE 0 END) as healthy")
+            ->selectRaw("SUM(CASE WHEN is_active = true AND current_status = 'down' THEN 1 ELSE 0 END) as down_count")
+            ->selectRaw("SUM(CASE WHEN is_active = true AND current_status = 'pending' THEN 1 ELSE 0 END) as pending_count")
+            ->selectRaw('SUM(CASE WHEN is_active = false THEN 1 ELSE 0 END) as paused')
             ->first();
 
         $heartbeatTotal = (int) ($heartbeatSummaryRow->total ?? 0);
@@ -398,6 +398,12 @@ class DashboardOverviewController extends Controller
             return $range === '24h'
                 ? "strftime('%Y-%m-%d %H:00:00', checked_at)"
                 : "strftime('%Y-%m-%d 00:00:00', checked_at)";
+        }
+
+        if ($driver === 'pgsql') {
+            return $range === '24h'
+                ? "to_char(checked_at, 'YYYY-MM-DD HH24:00:00')"
+                : "to_char(checked_at, 'YYYY-MM-DD 00:00:00')";
         }
 
         return $range === '24h'

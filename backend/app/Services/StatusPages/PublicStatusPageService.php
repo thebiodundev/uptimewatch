@@ -239,9 +239,11 @@ class PublicStatusPageService
 
                 if ($monitorIds !== []) {
                     $driver = DB::connection()->getDriverName();
-                    $dayExpr = $driver === 'sqlite'
-                        ? "strftime('%Y-%m-%d', checked_at)"
-                        : "DATE_FORMAT(checked_at, '%Y-%m-%d')";
+                    $dayExpr = match ($driver) {
+                        'sqlite' => "strftime('%Y-%m-%d', checked_at)",
+                        'pgsql' => "to_char(checked_at, 'YYYY-MM-DD')",
+                        default => "DATE_FORMAT(checked_at, '%Y-%m-%d')",
+                    };
 
                     $rows = MonitorCheck::query()
                         ->whereIn('monitor_id', $monitorIds)
